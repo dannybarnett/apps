@@ -202,6 +202,7 @@
       destinations: [],
       lastEvent: { type: "turn", player: 0, roll: null, station: data.start, museum: null, treasures: [] },
       winners: null,
+      pick: null,
       rng: rng
     };
   }
@@ -256,16 +257,63 @@
     if (!code) { fail("rollCollect needs the current player to stand on a museum that still has treasures"); }
     var roll = rollDie(state);
     var shelf = state.stock[code];
-    var take = Math.min(roll, shelf.length);
-    var got = [];
-    for (var k = 0; k < take; k++) {
-      var item = shelf.splice(pickIndex(state, shelf.length), 1)[0];
-      var treasure = { museum: code, name: item.name, note: item.note };
-      me.treasures.push(treasure);
+    state.roll = roll;
+    if (shelf.length <= roll) {
+      // Nothing to choose: the player takes everything that is left.
+      return takeTreasures(state, code, roll, null);
+    }
+    state.phase = "pick";
+    state.pick = { museum: code, allowance: roll };
+    state.destinations = [];
+    state.lastEvent = { type: "rolledCollect", player: me.id, roll: roll, station: me.station, museum: code, treasures: [] };
+    return state;
+  }
+
+  // Moves treasures from the museum to the current player and ends the turn.
+  // names === null means "random picks with rng until `count` are taken".
+  function takeTreasures(state, code, count, names) {
+    var me = state.players[state.current];
+    var shelf = state.stock[code];
+    var take = Math.min(count, shelf.length);
+    var got = [], k, at;
+    for (k = 0; k < take; k++) {
+      if (names) {
+        at = -1;
+        for (var j = 0; j < shelf.length; j++) { if (shelf[j].name === names[k]) { at = j; break; } }
+      } else {
+        at = pickIndex(state, shelf.length);
+      }
+      var item = shelf.splice(at, 1)[0];
+      me.treasures.push({ museum: code, name: item.name, note: item.note });
       got.push({ museum: code, name: item.name, note: item.note });
     }
-    state.roll = roll;
+    var roll = state.roll;
+    state.pick = null;
     return passTurn(state, { type: "collected", player: me.id, roll: roll, station: me.station, museum: code, treasures: got });
+  }
+
+  // Phase "pick": the player chooses which treasures to take, by name.
+  // Between 1 and state.pick.allowance distinct treasures still in the museum.
+  function chooseTreasures(state, names) {
+    if (state.phase !== "pick" || !state.pick) { fail("chooseTreasures is only valid in phase \"pick\" (phase is \"" + state.phase + "\")"); }
+    if (!Array.isArray(names) || names.length < 1 || names.length > state.pick.allowance) {
+      fail("chooseTreasures needs between 1 and " + state.pick.allowance + " treasure names");
+    }
+    var shelf = state.stock[state.pick.museum], seen = {};
+    for (var i = 0; i < names.length; i++) {
+      var found = false;
+      for (var j = 0; j < shelf.length; j++) { if (shelf[j].name === names[i]) { found = true; break; } }
+      if (!found) { fail("chooseTreasures: \"" + names[i] + "\" is not available at this museum"); }
+      if (seen[names[i]]) { fail("chooseTreasures: \"" + names[i] + "\" was named twice"); }
+      seen[names[i]] = true;
+    }
+    return takeTreasures(state, state.pick.museum, names.length, names.slice());
+  }
+
+  // Phase "pick": take the full allowance at random (a "surprise me" choice).
+  function pickRandom(state) {
+    if (state.phase !== "pick" || !state.pick) { fail("pickRandom is only valid in phase \"pick\" (phase is \"" + state.phase + "\")"); }
+    return takeTreasures(state, state.pick.museum, state.pick.allowance, null);
   }
 
   function standings(state) {
@@ -284,6 +332,8 @@
     rollMove: rollMove,
     chooseMove: chooseMove,
     rollCollect: rollCollect,
+    chooseTreasures: chooseTreasures,
+    pickRandom: pickRandom,
     standings: standings,
     neighbours: neighbours,
     destinationsFrom: destinationsFrom

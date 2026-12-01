@@ -35,7 +35,7 @@ for c in credits.values():
 
 read = lambda n: (G / "src" / n).read_text()
 safe = lambda js: js.replace("</script", "<\\/script")
-scripts = "".join(f"<script>\n{safe(read(n))}\n</script>\n" for n in ["engine.js", "art.js", "map.js", "ui.js"])
+scripts = "".join(f"<script>\n{safe(read(n))}\n</script>\n" for n in ["engine.js", "sfx.js", "art.js", "map.js", "ui.js"])
 
 html = f"""<!DOCTYPE html>
 <html lang="en">

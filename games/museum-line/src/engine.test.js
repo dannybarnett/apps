@@ -4,6 +4,8 @@ var assert = require("assert");
 var fs = require("fs");
 var path = require("path");
 var Engine = require("./engine.js");
+// Roll to collect, then take the allowance at random when a choice is offered.
+function collectAll(state) { Engine.rollCollect(state); if (state.phase === "pick") { Engine.pickRandom(state); } return state; }
 
 var DATA = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "nyc_museum_game_data.json"), "utf8"));
 var NB = Engine.neighbours(DATA);
@@ -262,7 +264,7 @@ test("land and collect: takes the rolled number at random from that museum only"
   assert.strictEqual(s.phase, "collect"); assert.strictEqual(s.current, 0);
   assert.deepStrictEqual(Engine.turnOptions(s), { canMove: false, canCollect: false });
   var before = s.stock.FRK.map(function (t) { return t.name; });
-  Engine.rollCollect(s);
+  collectAll(s);
   assert.strictEqual(s.rng.left(), 0, "one rng call per die and per pick");
   var got = s.players[0].treasures;
   assert.strictEqual(got.length, 4); assert.strictEqual(s.stock.FRK.length, 2);
@@ -280,11 +282,44 @@ test("land and collect: takes the rolled number at random from that museum only"
   assert.strictEqual(stockTotal(s) + heldTotal(s), TOTAL);
 });
 
+test("choosing treasures: a roll below the stock opens a pick phase and the player names what to take", function () {
+  var s = game(2, dice(3, 2));
+  Engine.rollMove(s); Engine.chooseMove(s, destIndex(s, "lex68"));
+  var names = s.stock.FRK.map(function (t) { return t.name; });
+  Engine.rollCollect(s);
+  assert.strictEqual(s.phase, "pick"); assert.deepStrictEqual(s.pick, { museum: "FRK", allowance: 2 });
+  assert.strictEqual(s.current, 0); assert.strictEqual(s.lastEvent.type, "rolledCollect");
+  assert.throws(function () { Engine.chooseTreasures(s, []); }, /between 1 and 2/);
+  assert.throws(function () { Engine.chooseTreasures(s, [names[0], names[1], names[2]]); }, /between 1 and 2/);
+  assert.throws(function () { Engine.chooseTreasures(s, [names[0], names[0]]); }, /named twice/);
+  assert.throws(function () { Engine.chooseTreasures(s, ["Not a treasure"]); }, /not available/);
+  assert.throws(function () { Engine.rollMove(s); }, /phase/);
+  assert.strictEqual(s.stock.FRK.length, 6, "failed picks change nothing");
+  Engine.chooseTreasures(s, [names[4], names[1]]);
+  assert.deepStrictEqual(s.players[0].treasures.map(function (t) { return t.name; }), [names[4], names[1]]);
+  assert.deepStrictEqual(s.stock.FRK.map(function (t) { return t.name; }), [names[0], names[2], names[3], names[5]]);
+  assert.strictEqual(s.pick, null); assert.strictEqual(s.phase, "roll"); assert.strictEqual(s.current, 1);
+  assert.strictEqual(s.lastEvent.type, "collected"); assert.strictEqual(s.lastEvent.roll, 2);
+});
+
+test("choosing treasures: a player may take fewer than the roll; a roll that covers the stock takes all with no pick phase", function () {
+  var s = game(2, dice(3, 5));
+  Engine.rollMove(s); Engine.chooseMove(s, destIndex(s, "lex68"));
+  Engine.rollCollect(s);
+  Engine.chooseTreasures(s, [s.stock.FRK[0].name]);
+  assert.strictEqual(s.players[0].treasures.length, 1); assert.strictEqual(s.stock.FRK.length, 5);
+  var s2 = game(2, dice(3, 6));
+  Engine.rollMove(s2); Engine.chooseMove(s2, destIndex(s2, "lex68"));
+  Engine.rollCollect(s2);
+  assert.strictEqual(s2.phase, "roll"); assert.strictEqual(s2.players[0].treasures.length, 6);
+  assert.throws(function () { Engine.chooseTreasures(s2, ["x"]); }, /phase/);
+});
+
 test("collection capped by stock: a 6 on a museum with 2 left takes 2", function () {
   var s = game(2, dice(3, 6));
   s.stock.FRK.splice(0, 4);
   Engine.rollMove(s); Engine.chooseMove(s, destIndex(s, "lex68"));
-  Engine.rollCollect(s);
+  collectAll(s);
   assert.strictEqual(s.players[0].treasures.length, 2); assert.strictEqual(s.stock.FRK.length, 0);
   assert.strictEqual(s.lastEvent.treasures.length, 2); assert.strictEqual(s.lastEvent.roll, 6);
 });
@@ -296,17 +331,17 @@ test("landing on an emptied museum: no collect phase, the turn passes", function
   assert.strictEqual(s.destinations[destIndex(s, "lex68")].museum, "FRK", "museum code is still reported");
   Engine.chooseMove(s, destIndex(s, "lex68"));
   assert.strictEqual(s.phase, "roll"); assert.strictEqual(s.current, 1);
-  assert.throws(function () { Engine.rollCollect(s); }, /museum/);
+  assert.throws(function () { collectAll(s); }, /museum/);
 });
 
 test("stay and collect: starting a turn on a stocked museum allows rollCollect instead of moving", function () {
   var s = game(2, script([die(3), die(1), 0, die(1), die(2), 0, 0]));   // 0s are the random picks
-  Engine.rollMove(s); Engine.chooseMove(s, destIndex(s, "lex68")); Engine.rollCollect(s);   // P1 takes 1
+  Engine.rollMove(s); Engine.chooseMove(s, destIndex(s, "lex68")); collectAll(s);   // P1 takes 1
   assert.deepStrictEqual(Engine.turnOptions(s), { canMove: true, canCollect: false });        // P2 at gc
   Engine.rollMove(s); Engine.chooseMove(s, destIndex(s, "tsq"));
   assert.strictEqual(s.current, 0); assert.strictEqual(s.round, 2);
   assert.deepStrictEqual(Engine.turnOptions(s), { canMove: true, canCollect: true });
-  Engine.rollCollect(s);                                                                      // stay, take 2
+  collectAll(s);                                                                      // stay, take 2
   assert.strictEqual(s.players[0].station, "lex68");
   assert.strictEqual(s.players[0].treasures.length, 3); assert.strictEqual(s.stock.FRK.length, 3);
   assert.strictEqual(s.current, 1); assert.strictEqual(s.phase, "roll");
@@ -314,10 +349,10 @@ test("stay and collect: starting a turn on a stocked museum allows rollCollect i
 
 test("stay and collect is refused once the museum is empty; moving is still allowed", function () {
   var s = game(1, script([die(3), die(6), 0, 0, 0, 0, 0, 0, die(2)]));
-  Engine.rollMove(s); Engine.chooseMove(s, destIndex(s, "lex68")); Engine.rollCollect(s);
+  Engine.rollMove(s); Engine.chooseMove(s, destIndex(s, "lex68")); collectAll(s);
   assert.strictEqual(s.stock.FRK.length, 0);
   assert.deepStrictEqual(Engine.turnOptions(s), { canMove: true, canCollect: false });
-  assert.throws(function () { Engine.rollCollect(s); }, /museum/);
+  assert.throws(function () { collectAll(s); }, /museum/);
   Engine.rollMove(s);
   assert.strictEqual(s.phase, "choose");
 });
@@ -326,10 +361,10 @@ test("stay and collect is refused once the museum is empty; moving is still allo
 test("invalid calls throw clear errors and leave the state alone", function () {
   var s = game(2, dice(1, 3));
   assert.throws(function () { Engine.chooseMove(s, 0); }, /chooseMove.*phase/);
-  assert.throws(function () { Engine.rollCollect(s); }, /museum/);
+  assert.throws(function () { collectAll(s); }, /museum/);
   Engine.rollMove(s);
   assert.throws(function () { Engine.rollMove(s); }, /rollMove.*phase/);
-  assert.throws(function () { Engine.rollCollect(s); }, /rollCollect.*phase/);
+  assert.throws(function () { collectAll(s); }, /rollCollect.*phase/);
   [-1, s.destinations.length, 1.5, "0", null, undefined, NaN].forEach(function (bad) {
     assert.throws(function () { Engine.chooseMove(s, bad); }, /index/);
   });
@@ -364,7 +399,7 @@ test("end by rounds: over right after the last player's turn in the last round",
   assert.deepStrictEqual(s.winners, [0, 1], "nobody collected: everyone ties");
   assert.deepStrictEqual(Engine.turnOptions(s), { canMove: false, canCollect: false });
   assert.throws(function () { Engine.rollMove(s); }, /phase/);
-  assert.throws(function () { Engine.rollCollect(s); }, /phase/);
+  assert.throws(function () { collectAll(s); }, /phase/);
   assert.throws(function () { Engine.chooseMove(s, 0); }, /phase/);
 });
 
@@ -373,7 +408,7 @@ test("end by rounds: a single round game with a collection on the last turn", fu
   Engine.rollMove(s); Engine.chooseMove(s, destIndex(s, "tsq"));
   Engine.rollMove(s); Engine.chooseMove(s, destIndex(s, "lex68"));
   assert.strictEqual(s.phase, "collect", "the last player still gets to collect");
-  Engine.rollCollect(s);
+  collectAll(s);
   assert.strictEqual(s.phase, "over"); assert.deepStrictEqual(s.winners, [1]);
   assert.strictEqual(s.lastEvent.type, "over");
   assert.strictEqual(s.lastEvent.treasures.length, 2, "the final haul is still on the over event");
@@ -389,7 +424,7 @@ test("end by empty stock: over immediately after the collection that takes the l
   assert.strictEqual(stockTotal(s), 2);
   Engine.rollMove(s); Engine.chooseMove(s, destIndex(s, "lex68"));
   assert.strictEqual(s.phase, "collect");
-  Engine.rollCollect(s);
+  collectAll(s);
   assert.strictEqual(stockTotal(s), 0);
   assert.strictEqual(s.phase, "over"); assert.strictEqual(s.round, 1); assert.strictEqual(s.current, 0, "no turn was passed");
   assert.deepStrictEqual(s.winners, [1]);
@@ -413,7 +448,7 @@ test("ties share the win; standings sorted by count descending", function () {
 test("single clear winner", function () {
   var s = game(3, dice(1, 3, 6, 1), 1);
   Engine.rollMove(s); Engine.chooseMove(s, 0);
-  Engine.rollMove(s); Engine.chooseMove(s, destIndex(s, "lex68")); Engine.rollCollect(s);
+  Engine.rollMove(s); Engine.chooseMove(s, destIndex(s, "lex68")); collectAll(s);
   Engine.rollMove(s); Engine.chooseMove(s, 0);
   assert.strictEqual(s.phase, "over"); assert.deepStrictEqual(s.winners, [1]);
   assert.strictEqual(Engine.standings(s)[0].count, 6);
@@ -426,7 +461,7 @@ test("default rng is Math.random and a full game still works", function () {
     assert.ok(++guard < 100);
     if (s.phase === "roll") { Engine.rollMove(s); }
     else if (s.phase === "choose") { Engine.chooseMove(s, 0); }
-    else { Engine.rollCollect(s); }
+    else { collectAll(s); }
   }
   assert.strictEqual(stockTotal(s) + heldTotal(s), TOTAL);
 });
@@ -455,7 +490,7 @@ test("soak: 200 random full games keep every invariant", function () {
       if (s.phase === "roll") {
         var opt = Engine.turnOptions(s);
         assert.strictEqual(opt.canMove, true);
-        if (opt.canCollect && rand() < 0.5) { Engine.rollCollect(s); }
+        if (opt.canCollect && rand() < 0.5) { collectAll(s); }
         else {
           Engine.rollMove(s);
           assert.ok(s.roll >= 1 && s.roll <= 6);
@@ -470,7 +505,7 @@ test("soak: 200 random full games keep every invariant", function () {
       } else {
         assert.strictEqual(s.phase, "collect");
         var held = s.players[who].treasures.length;
-        Engine.rollCollect(s);
+        collectAll(s);
         assert.ok(s.players[who].treasures.length > held, "a collection always yields something");
       }
       // a turn has just ended

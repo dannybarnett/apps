@@ -29,10 +29,14 @@
   var setup = { count: 2, rounds: 30, players: [] };
 
   var el = {};
+  var collectCtx = null;
+  var lastCounts = {};
 
   /* ------------------------------------------------------------------ helpers */
 
   function $(id) { return document.getElementById(id); }
+  function sfx(name, arg) { try { if (window.Sfx && window.Sfx[name]) window.Sfx[name](arg); } catch (e) { /* ignore */ } }
+  function confetti(n, origin, colors) { try { if (window.Fx) window.Fx.confetti(n, origin, colors); } catch (e) { /* ignore */ } }
 
   function h(tag, attrs) {
     var node = document.createElement(tag);
@@ -376,6 +380,7 @@
   }
 
   function startGame() {
+    lastCounts = {}; collectCtx = null;
     readRoundsInput();
     var players = [];
     for (var i = 0; i < setup.count; i++) {
@@ -506,6 +511,10 @@
       setDie(state.roll);
       el.turnPrompt.textContent = 'You reached ' + (here ? here.name : 'a museum') + '. Roll to see how many treasures you take.';
       el.turnActions.appendChild(h('button', { type: 'button', class: 'btn btn-accent', id: 'roll-treasure-btn', text: 'Roll for treasures', onclick: doRollCollect }));
+    } else if (state.phase === 'pick') {
+      setDie(state.roll);
+      el.turnPrompt.textContent = 'You rolled ' + state.roll + '. Choose up to ' + plural(state.roll, 'treasure', 'treasures') + ' to take.';
+      el.turnActions.appendChild(h('button', { type: 'button', class: 'btn btn-accent', id: 'pick-treasure-btn', text: 'Choose treasures', onclick: openPicker }));
     }
   }
 
@@ -537,8 +546,10 @@
         h('span', { class: 'score-name', text: p.name }),
         isCurrent ? h('span', { class: 'score-tag', text: 'Up now' }) : null,
         isWinner ? h('span', { class: 'score-tag', text: 'Winner' }) : null,
-        h('span', { class: 'score-count', 'aria-label': plural(p.treasures.length, 'treasure', 'treasures'), text: String(p.treasures.length) })
+        h('span', { class: 'score-count' + (lastCounts[p.id] !== undefined && lastCounts[p.id] !== p.treasures.length ? ' is-bump' : ''),
+          'aria-label': plural(p.treasures.length, 'treasure', 'treasures'), text: String(p.treasures.length) })
       ));
+      lastCounts[p.id] = p.treasures.length;
     });
     var left = totalStock();
     el.stockTotal.textContent = left === 0 ? 'No treasures left' : plural(left, 'treasure', 'treasures') + ' left';
@@ -552,6 +563,8 @@
   function announceTurn() {
     var p = current();
     announce('Round ' + state.round + '. ' + p.name + ', your turn.');
+    sfx('turn');
+    el.turnCard.classList.remove('is-fresh'); void el.turnCard.offsetWidth; el.turnCard.classList.add('is-fresh');
     if (window.MapView && typeof window.MapView.focusStation === 'function') board('focusStation', p.station);
   }
 
@@ -564,6 +577,7 @@
     var p = current();
     var game = state;
     Engine.rollMove(state);
+    sfx('roll');
     var roll = state.roll;
     var done = roll ? animateDie(roll) : Promise.resolve();
     done.then(function () {
@@ -619,6 +633,8 @@
     el.turnPrompt.textContent = 'Riding to ' + stationName(dest.station) + '.';
 
     var ride = board('animateMove', p.id, dest.path);
+    if (reducedMotion()) sfx('hop', 0);
+    else dest.path.forEach(function (_, k) { setTimeout(function () { if (state === game) sfx('hop', k); }, k * 220 + 110); });
     // Never let a stuck animation freeze the game.
     Promise.race([Promise.resolve(ride).catch(function () {}), wait(8000)]).then(function () {
       if (state !== game) return;
@@ -626,6 +642,7 @@
       busy = false;
       var m = dest.museum ? museumByCode[dest.museum] : null;
       if (state.phase === 'collect') {
+        sfx('arrive');
         render();
         note('');
         announce(p.name + ' reached ' + (m ? m.name : stationName(dest.station)) + '. Roll for treasures.');
@@ -633,6 +650,7 @@
         return;
       }
       if (m && stockCount(m.code) === 0) {
+        sfx('empty');
         toast(m.name + ' has nothing left. Every treasure there has been collected.');
         note(p.name + ' rode to ' + m.name + ', but nothing was left.');
       } else {
@@ -644,6 +662,7 @@
 
   function doRollCollect() {
     if (busy || !state) return;
+    if (state.phase === 'pick') { openPicker(); return; }
     var canStay = state.phase === 'roll' && (Engine.turnOptions(state) || {}).canCollect;
     if (state.phase !== 'collect' && !canStay) return;
     busy = true;
@@ -651,32 +670,124 @@
 
     var game = state;
     var p = current();
-    var seat = state.current;
     var museum = museumAt(p);
-    var had = p.treasures.length;
-    var left = museum ? stockCount(museum.code) : 0;
+    collectCtx = { game: game, player: p, seat: state.current, museum: museum, had: p.treasures.length, left: museum ? stockCount(museum.code) : 0 };
 
     Engine.rollCollect(state);
-
-    var got = p.treasures.slice(had);
-    var ev = state.lastEvent || {};
-    var roll = ev.type === 'collected' && ev.roll ? ev.roll : (state.roll || got.length);
-    if (roll < got.length) roll = got.length;
+    sfx('roll');
+    var roll = state.roll || 1;
+    collectCtx.roll = roll;
 
     animateDie(roll).then(function () {
       if (state !== game) return;
-      board('setStock', stockCounts());
-      renderScores(seat);
-      if (!got.length) { busy = false; afterTurn(); return; }
-      var where = museum ? museum.name : 'the museum';
-      announce(p.name + ' rolled ' + roll + ' and collected ' + plural(got.length, 'treasure', 'treasures') + ' at ' + where + '.');
-      showReveal(p, museum, got, roll, left, function () {
-        if (state !== game) return;
+      if (state.phase === 'pick') {
         busy = false;
-        note(p.name + ' collected ' + plural(got.length, 'treasure', 'treasures') + ' at ' + where + '.');
-        afterTurn();
-      });
+        render();
+        announce(p.name + ' rolled ' + roll + '. Choose up to ' + plural(roll, 'treasure', 'treasures') + '.');
+        openPicker();
+        return;
+      }
+      finishCollect();
     });
+  }
+
+  /* The engine has moved the treasures; show them off and pass the turn. */
+  function finishCollect() {
+    var c = collectCtx; collectCtx = null;
+    if (!c || state !== c.game) return;
+    var p = c.player, museum = c.museum;
+    var got = p.treasures.slice(c.had);
+    busy = true;
+    board('setStock', stockCounts());
+    renderScores(c.seat);
+    if (!got.length) { busy = false; afterTurn(); return; }
+    var where = museum ? museum.name : 'the museum';
+    announce(p.name + ' collected ' + plural(got.length, 'treasure', 'treasures') + ' at ' + where + '.');
+    showReveal(p, museum, got, c.roll, c.left, function () {
+      if (state !== c.game) return;
+      busy = false;
+      note(p.name + ' collected ' + plural(got.length, 'treasure', 'treasures') + ' at ' + where + '.');
+      afterTurn();
+    });
+  }
+
+  /* ---------------------------------------------------------- treasure picker */
+
+  function openPicker() {
+    if (!state || state.phase !== 'pick' || !state.pick) return;
+    var game = state;
+    var p = current();
+    var museum = museumByCode[state.pick.museum];
+    var allow = state.pick.allowance;
+    var shelf = (state.stock[museum.code] || []).slice();
+    if (!collectCtx) collectCtx = { game: game, player: p, seat: state.current, museum: museum, had: p.treasures.length, left: shelf.length, roll: allow };
+    var chosen = [];
+    var decided = false;
+    var modal, takeBtn, counter;
+
+    function refresh() {
+      counter.textContent = chosen.length + ' of ' + allow + ' chosen';
+      counter.classList.toggle('is-full', chosen.length === allow);
+      takeBtn.disabled = chosen.length === 0;
+      takeBtn.textContent = chosen.length === 0 ? 'Choose a treasure' : 'Take ' + plural(chosen.length, 'treasure', 'treasures');
+    }
+
+    var cards = shelf.map(function (t) {
+      var btn = h('button', { type: 'button', class: 'pick-card', 'aria-pressed': 'false', style: { '--c': p.color } },
+        h('span', { class: 'pick-art' }, window.TreasureArt.thumb(museum.code, t.name)),
+        h('span', { class: 'pick-text' },
+          h('span', { class: 'pick-name', text: t.name }),
+          h('span', { class: 'pick-note', text: t.note || '' })),
+        h('span', { class: 'pick-check', 'aria-hidden': 'true' }));
+      btn.addEventListener('click', function () {
+        var at = chosen.indexOf(t.name);
+        if (at >= 0) {
+          chosen.splice(at, 1); btn.setAttribute('aria-pressed', 'false'); sfx('deselect');
+        } else if (chosen.length >= allow) {
+          sfx('full');
+          counter.classList.remove('is-nudge'); void counter.offsetWidth; counter.classList.add('is-nudge');
+          announce('You can take ' + allow + ' at most. Put one back to choose another.');
+          return;
+        } else {
+          chosen.push(t.name); btn.setAttribute('aria-pressed', 'true'); sfx('select', chosen.length - 1);
+        }
+        refresh();
+      });
+      return h('li', null, btn);
+    });
+
+    function decide(names) {
+      if (decided || state !== game || state.phase !== 'pick') return;
+      decided = true;
+      if (names) Engine.chooseTreasures(state, names); else Engine.pickRandom(state);
+      modal.close(true);
+      finishCollect();
+    }
+
+    counter = h('p', { class: 'pick-counter', 'aria-live': 'polite' });
+    takeBtn = h('button', { type: 'button', class: 'btn btn-accent', onclick: function () { if (chosen.length) decide(chosen.slice()); } });
+    var luckyBtn = h('button', { type: 'button', class: 'btn', text: 'Surprise me', onclick: function () { decide(null); } });
+
+    modal = openModal({
+      eyebrow: museum.name,
+      title: p.name + ', choose your treasures',
+      size: 'wide',
+      body: [
+        h('div', { class: 'pick-lead' },
+          h('p', { text: 'You rolled ' + allow + '. Take up to ' + plural(allow, 'treasure', 'treasures') + ' from the ' + shelf.length + ' still here.' }),
+          counter),
+        h('ul', { class: 'pick-grid' }, cards)
+      ],
+      actions: [luckyBtn, takeBtn],
+      focus: cards.length ? cards[0].firstChild : null,
+      onClose: function () {
+        // Closed without deciding: the choice stays open on the turn card.
+        if (decided || state !== game) return;
+        render();
+        focusPrimary();
+      }
+    });
+    refresh();
   }
 
   /* Called whenever the engine may have passed the turn or ended the game. */
@@ -719,6 +830,11 @@
     })));
 
     var modal;
+    sfx('collect');
+    treasures.forEach(function (_, i) {
+      setTimeout(function () { sfx('reveal', i); }, reducedMotion() ? 0 : 150 + i * 380);
+    });
+    setTimeout(function () { confetti(50 + treasures.length * 22, { x: 0.5, y: 0.28 }); }, 250);
     var cont = h('button', { type: 'button', class: 'btn btn-accent', text: 'Continue', onclick: function () { modal.close(); } });
     modal = openModal({
       eyebrow: 'Treasure found',
@@ -838,6 +954,8 @@
 
   function showGameOver() {
     if (!state || state.phase !== 'over') return;
+    sfx('win');
+    confetti(160, { x: 0.3, y: 0.35 }); setTimeout(function () { confetti(160, { x: 0.7, y: 0.35 }); }, 350);
     var ids = Array.isArray(state.winners) ? state.winners : [];
     var winners = ids.map(playerById).filter(Boolean);
     var table = Engine.standings(state) || [];
@@ -909,6 +1027,17 @@
     el.live = $('live'); el.modalRoot = $('modal-root'); el.toast = $('toast');
     el.roundLabel = $('round-label'); el.roundNow = $('round-now'); el.roundMax = $('round-max');
     el.restartBtn = $('restart-btn');
+    el.soundBtn = $('sound-btn');
+    if (el.soundBtn && window.Sfx) {
+      var paintSound = function () {
+        var on = !window.Sfx.isMuted();
+        el.soundBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        el.soundBtn.setAttribute('aria-label', on ? 'Sound on' : 'Sound off');
+        el.soundBtn.title = on ? 'Sound is on. Select to mute.' : 'Sound is off. Select to turn it on.';
+      };
+      el.soundBtn.addEventListener('click', function () { window.Sfx.setMuted(!window.Sfx.isMuted()); paintSound(); });
+      paintSound();
+    }
     el.countPicker = $('count-picker'); el.playerRows = $('player-rows');
     el.roundsInput = $('rounds-input'); el.roundsLess = $('rounds-less'); el.roundsMore = $('rounds-more');
     el.setupNote = $('setup-note'); el.startBtn = $('start-btn');

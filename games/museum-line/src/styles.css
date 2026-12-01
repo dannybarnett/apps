@@ -706,3 +706,167 @@ button:disabled { cursor: default; }
 .tcard-art .tart--img img { object-fit: contain; }
 .tart { position: relative; }
 .tart--img img { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* ================================================================
+   Extra polish: motion, colour and the treasure picker
+   ================================================================ */
+
+/* Header: a moving stripe in the line colours */
+.sign::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px;
+  background: linear-gradient(90deg, #EE352E 0 14.28%, #FF6319 0 28.56%, #FCCC0A 0 42.84%, #00933C 0 57.12%, #0039A6 0 71.4%, #B933AD 0 85.68%, #A7A9AC 0);
+  background-size: 420px 100%;
+  animation: stripe-run 9s linear infinite;
+}
+@keyframes stripe-run { to { background-position: 420px 0; } }
+.sign-mark { animation: mark-pop .6s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes mark-pop { from { transform: scale(0) rotate(-90deg); } to { transform: none; } }
+.sign-btn-sound { display: inline-grid; place-items: center; width: 40px; padding: 0; }
+.sign-btn-sound .snd-off { display: none; }
+.sign-btn-sound[aria-pressed="false"] .snd-off { display: inline; }
+.sign-btn-sound[aria-pressed="false"] .snd-waves { display: none; }
+.sign-btn-sound[aria-pressed="false"] { opacity: .7; }
+.sign-btn-sound { margin-left: auto; }
+.sign-round:not([hidden]) + .sign-btn-sound { margin-left: 0; }
+
+/* Setup: a bolder hero */
+.setup {
+  background:
+    radial-gradient(900px 420px at 85% -10%, rgba(252, 204, 10, .28), transparent 70%),
+    radial-gradient(700px 380px at -5% 0%, rgba(0, 57, 166, .12), transparent 70%),
+    var(--paper);
+}
+.hero { position: relative; }
+.hero-bullets { gap: 8px; }
+.hero-bullets span {
+  width: 52px; height: 52px; font-size: 28px;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, .22);
+  animation: bullet-drop .7s cubic-bezier(.2, 1.5, .4, 1) both, bullet-bob 3.2s ease-in-out infinite;
+}
+.hero-bullets span:nth-child(1) { animation-delay: .05s, .9s; }
+.hero-bullets span:nth-child(2) { animation-delay: .13s, 1.1s; }
+.hero-bullets span:nth-child(3) { animation-delay: .21s, 1.3s; }
+.hero-bullets span:nth-child(4) { animation-delay: .29s, 1.5s; }
+.hero-bullets span:nth-child(5) { animation-delay: .37s, 1.7s; }
+.hero-bullets span:nth-child(6) { animation-delay: .45s, 1.9s; }
+@keyframes bullet-drop { from { opacity: 0; transform: translateY(-60px) scale(.4); } to { opacity: 1; transform: none; } }
+@keyframes bullet-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+.hero h2 {
+  font-size: clamp(38px, 6vw, 62px); letter-spacing: -.04em;
+  animation: rise-in .6s .35s ease-out both;
+}
+.hero p { animation: rise-in .6s .5s ease-out both; }
+.setup-card { animation: rise-in .6s .6s ease-out both; }
+.setup-card + .setup-card { animation-delay: .72s; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+.card-band { background: linear-gradient(90deg, var(--sign) 0 70%, #2b2b2b); }
+.btn-big { position: relative; overflow: hidden; }
+.btn-big::after, .actions .btn-accent::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .65), transparent);
+  animation: shine 2.8s ease-in-out infinite;
+}
+.actions .btn-accent { position: relative; overflow: hidden; }
+@keyframes shine { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+
+/* Turn card */
+.turn { transition: border-color .3s; background: linear-gradient(180deg, color-mix(in srgb, var(--turn-color, #fff) 10%, #fff), #fff 46%); }
+.turn.is-fresh .bullet-lg { animation: bullet-pop .5s cubic-bezier(.2, 1.7, .4, 1); }
+.turn.is-fresh #turn-name { animation: rise-in .35s ease-out both; }
+@keyframes bullet-pop { 0% { transform: scale(.3) rotate(-40deg); } 100% { transform: none; } }
+.turn .bullet-lg { box-shadow: 0 0 0 4px color-mix(in srgb, var(--turn-color, #000) 25%, transparent); }
+
+/* Die: tumbles in three dimensions, lands with a flash */
+.die-wrap { perspective: 300px; }
+.die { width: 72px; height: 72px; padding: 10px; transition: background .2s; }
+.die .pip { width: 12px; height: 12px; }
+.die.is-rolling { animation: die-tumble .32s linear infinite; }
+.die.is-landed { animation: die-land .45s cubic-bezier(.2, 1.6, .4, 1); box-shadow: 0 4px 0 var(--ink), 0 0 0 0 var(--accent); }
+@keyframes die-tumble {
+  0% { transform: translateY(0) rotateX(0) rotateZ(0); }
+  50% { transform: translateY(-12px) rotateX(180deg) rotateZ(25deg); }
+  100% { transform: translateY(0) rotateX(360deg) rotateZ(0); }
+}
+@keyframes die-land {
+  0% { transform: scale(1.35) rotate(-8deg); box-shadow: 0 4px 0 var(--ink), 0 0 0 0 rgba(252, 204, 10, .9); background: var(--accent); }
+  55% { transform: scale(.92) rotate(3deg); }
+  100% { transform: none; box-shadow: 0 4px 0 var(--ink), 0 0 0 22px rgba(252, 204, 10, 0); background: #fff; }
+}
+
+/* Scoreboard */
+.score-count.is-bump { animation: score-bump .7s cubic-bezier(.2, 1.7, .4, 1); color: #b07800; }
+@keyframes score-bump { 0% { transform: scale(2.1); } 100% { transform: none; color: inherit; } }
+.score-row.is-current { animation: row-glow 2.4s ease-in-out infinite; }
+@keyframes row-glow { 50% { background: #ffeeA0; } }
+
+/* Treasure cards: flip in with a sweep of light */
+.reveal-cards { perspective: 1100px; }
+.tcard {
+  position: relative;
+  animation: card-flip .7s cubic-bezier(.2, .9, .3, 1.12) both;
+  animation-delay: calc(var(--i, 0) * .38s + .15s);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .18), 0 0 0 2px var(--accent);
+}
+@keyframes card-flip {
+  0% { opacity: 0; transform: translateY(40px) rotateY(-95deg) scale(.85); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+.tcard::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .7) 50%, transparent 65%);
+  background-size: 260% 100%; background-position: 130% 0;
+  animation: card-shine 1s ease-out both;
+  animation-delay: calc(var(--i, 0) * .38s + .6s);
+}
+@keyframes card-shine { to { background-position: -60% 0; } }
+.modal { animation: modal-in .28s cubic-bezier(.2, 1.2, .4, 1) both; }
+@keyframes modal-in { from { opacity: 0; transform: translateY(24px) scale(.96); } to { opacity: 1; transform: none; } }
+
+/* Confetti layer */
+.fx-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9999; }
+
+/* Treasure picker */
+.pick-lead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; font-size: 17px; font-weight: 700; }
+.pick-counter {
+  flex: none; padding: 6px 14px; border-radius: 999px; background: var(--ink); color: #fff;
+  font-size: 15px; font-variant-numeric: tabular-nums;
+}
+.pick-counter.is-full { background: var(--accent); color: var(--ink); }
+.pick-counter.is-nudge { animation: nudge .35s; }
+@keyframes nudge { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.pick-grid { display: grid; gap: 12px; margin-top: 16px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.pick-card {
+  position: relative; display: flex; gap: 12px; align-items: flex-start; width: 100%; min-height: 96px;
+  padding: 10px 44px 10px 10px; text-align: left;
+  background: #fff; border: 2px solid var(--rule); border-radius: var(--radius);
+  transition: transform .15s, border-color .15s, box-shadow .15s, background .15s;
+}
+.pick-card:hover { border-color: var(--ink); transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0, 0, 0, .12); }
+.pick-card[aria-pressed="true"] {
+  border-color: var(--ink); background: #fff8d6;
+  box-shadow: 0 0 0 3px var(--accent), 0 8px 18px rgba(0, 0, 0, .16); transform: translateY(-3px);
+}
+.pick-art .tart { width: 76px; height: 76px; }
+.pick-art .tart--img img { object-fit: cover; }
+.pick-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pick-name { font-size: 17px; font-weight: 700; line-height: 1.15; }
+.pick-note { font-size: 13px; color: #444; line-height: 1.3; }
+.pick-check {
+  position: absolute; top: 10px; right: 10px; width: 26px; height: 26px; border-radius: 50%;
+  border: 2px solid var(--rule); background: #fff;
+}
+.pick-card[aria-pressed="true"] .pick-check { background: var(--ink); border-color: var(--ink); animation: bullet-pop .3s cubic-bezier(.2, 1.7, .4, 1); }
+.pick-card[aria-pressed="true"] .pick-check::after {
+  content: ""; position: absolute; left: 8px; top: 3px; width: 6px; height: 12px;
+  border: solid var(--accent); border-width: 0 3px 3px 0; transform: rotate(45deg);
+}
+@media (max-width: 719.98px) {
+  .sign { gap: 8px; padding-left: 12px; padding-right: 12px; }
+  .sign-title { gap: 6px; }
+  .sign-title h1 { font-size: 17px; }
+  .sign-btn-sound { width: 36px; padding: 0; }
+  .die { width: 60px; height: 60px; padding: 8px; }
+  .die .pip { width: 10px; height: 10px; }
+  .hero-bullets span { width: 42px; height: 42px; font-size: 22px; }
+}
