@@ -1,0 +1,120 @@
+<div id="app" class="app" data-screen="setup">
+
+  <header class="sign">
+    <div class="sign-title">
+      <span class="sign-mark" aria-hidden="true">M</span>
+      <h1>Museum Line</h1>
+    </div>
+    <p id="round-label" class="sign-round" hidden>Round <b id="round-now">1</b> of <b id="round-max">30</b></p>
+    <button type="button" id="restart-btn" class="sign-btn" hidden>Restart</button>
+  </header>
+
+  <section id="setup" class="setup" aria-labelledby="setup-title">
+    <div class="setup-inner">
+
+      <div class="hero">
+        <div class="hero-bullets" aria-hidden="true">
+          <span style="background:#EE352E">M</span><span style="background:#0039A6">U</span><span style="background:#00933C">S</span><span style="background:#FF6319">E</span><span style="background:#B933AD">U</span><span style="background:#996633">M</span>
+        </div>
+        <h2 id="setup-title">Ride the subway. Collect the treasures.</h2>
+        <p>A board game for 2 to 6 players sharing one screen. Start at Grand Central, roll your way to 21 New York City museums, and bring home the most treasures.</p>
+      </div>
+
+      <div class="setup-grid">
+
+        <div class="card setup-card">
+          <div class="card-band">Who is playing</div>
+          <div class="card-pad">
+
+            <div class="field">
+              <span class="field-label" id="count-label">Players</span>
+              <div id="count-picker" class="count-picker" role="group" aria-labelledby="count-label"></div>
+            </div>
+
+            <ol id="player-rows" class="player-rows"></ol>
+
+            <div class="field field-rounds">
+              <label class="field-label" for="rounds-input">Rounds</label>
+              <div class="stepper">
+                <button type="button" id="rounds-less" class="step-btn" aria-label="Fewer rounds"><span class="glyph-minus" aria-hidden="true"></span></button>
+                <input id="rounds-input" class="step-value" type="text" inputmode="numeric" autocomplete="off" maxlength="2" aria-describedby="rounds-hint">
+                <button type="button" id="rounds-more" class="step-btn" aria-label="More rounds"><span class="glyph-plus" aria-hidden="true"></span></button>
+              </div>
+              <span class="field-hint" id="rounds-hint">From 5 to 60. In one round every player takes one turn.</span>
+            </div>
+
+            <p id="setup-note" class="setup-note" hidden></p>
+            <button type="button" id="start-btn" class="btn btn-accent btn-big">Start the game</button>
+          </div>
+        </div>
+
+        <div class="card setup-card">
+          <div class="card-band">How to play</div>
+          <div class="card-pad">
+            <ol class="rules">
+              <li>Everyone starts at Grand Central. Each museum holds six treasures.</li>
+              <li>Roll the die and ride that many stops by the most direct route. You may change lines where they cross, but you cannot double back or loop around to reach a closer stop.</li>
+              <li>To visit a museum in the middle of a line, your move must end exactly on its station. Riding past collects nothing.</li>
+              <li>At the end of a line the train stops, so any roll that is big enough gets you to the museum there.</li>
+              <li>Land on a museum with treasures and you roll again: take that many treasures, or all that are left.</li>
+              <li>Start your turn on a museum that still has treasures? You may stay and roll to collect again instead of moving.</li>
+              <li>The game ends after the last round, or when every treasure is gone. Most treasures wins; a tie is a shared win.</li>
+            </ol>
+            <p class="rules-tip">Tip: during the game, select any museum on the map to see what it holds and how to get there in real life.</p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <main id="play" class="play" hidden>
+
+    <div class="board">
+      <div id="map"></div>
+      <div id="toast" class="toast" aria-hidden="true" hidden></div>
+    </div>
+
+    <aside id="panel" class="panel" aria-label="Game panel">
+
+      <section id="turn-card" class="card turn" aria-labelledby="turn-name">
+        <div class="turn-head">
+          <span id="turn-bullet" class="bullet bullet-lg" aria-hidden="true"></span>
+          <div class="turn-who">
+            <p class="eyebrow" id="turn-eyebrow">Now playing</p>
+            <h2 id="turn-name"></h2>
+            <p id="turn-where" class="turn-where"></p>
+          </div>
+          <div class="die-wrap">
+            <div id="die" class="die" data-face="0" role="img" aria-label="Die, not rolled yet">
+              <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+              <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+              <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+            </div>
+          </div>
+        </div>
+        <p id="turn-prompt" class="prompt"></p>
+        <div id="turn-actions" class="actions"></div>
+        <details id="dest-wrap" class="dest-wrap" hidden>
+          <summary>Or pick from a list</summary>
+          <ul id="dest-list" class="dest-list"></ul>
+        </details>
+        <p id="turn-last" class="lastline" hidden></p>
+      </section>
+
+      <section class="card scores" aria-labelledby="scores-title">
+        <div class="scores-head">
+          <h2 id="scores-title">Scoreboard</h2>
+          <span id="stock-total" class="stock-total"></span>
+        </div>
+        <ol id="score-list" class="score-list"></ol>
+      </section>
+
+      <button type="button" id="collection-btn" class="btn btn-wide">See collections</button>
+
+    </aside>
+  </main>
+</div>
+
+<div id="live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+<div id="modal-root"></div>

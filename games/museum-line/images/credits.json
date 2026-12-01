@@ -1,0 +1,262 @@
+{
+ "MET|Washington Crossing the Delaware": {
+  "file": "met_washington_crossing_the_delaware.jpg",
+  "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"
+ },
+ "MET|The Temple of Dendur": {
+  "file": "met_the_temple_of_dendur.jpg",
+  "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"
+ },
+ "MET|Madame X": {
+  "file": "met_madame_x.jpg",
+  "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"
+ },
+ "MET|Wheat Field with Cypresses": {
+  "file": "met_wheat_field_with_cypresses.jpg",
+  "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"
+ },
+ "MET|William the Hippopotamus": {
+  "file": "met_william_the_hippopotamus.jpg",
+  "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"
+ },
+ "MET|The Death of Socrates": {
+  "file": "met_the_death_of_socrates.jpg",
+  "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"
+ },
+ "CLO|The Unicorn Rests in a Garden": {
+  "file": "clo_the_unicorn_rests_in_a_garden.jpg",
+  "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"
+ },
+ "CLO|The Mérode Altarpiece": {
+  "file": "clo_the_merode_altarpiece.jpg",
+  "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"
+ },
+ "CLO|The Cloisters Cross": {
+  "file": "clo_the_cloisters_cross.jpg",
+  "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"
+ },
+ "CLO|Tomb effigy of Jean d'Alluye": {
+  "file": "clo_tomb_effigy_of_jean_d_alluye.jpg",
+  "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"
+ },
+ "CLO|The Cuxa Cloister": {
+  "file": "clo_the_cuxa_cloister.jpg",
+  "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"
+ },
+ "FRK|St. Francis in the Desert": {
+  "file": "frk_st_francis_in_the_desert.jpg",
+  "credit": "Image: Wikimedia Commons, public domain"
+ },
+ "FRK|Sir Thomas More": {
+  "file": "frk_sir_thomas_more.jpg",
+  "credit": "Image: Wikimedia Commons, public domain"
+ },
+ "FRK|Mistress and Maid": {
+  "file": "frk_mistress_and_maid.jpg",
+  "credit": "Image: Wikimedia Commons, public domain"
+ },
+ "FRK|Self Portrait": {
+  "file": "frk_self_portrait.jpg",
+  "credit": "Image: Wikimedia Commons, public domain"
+ },
+ "FRK|The Progress of Love": {
+  "file": "frk_the_progress_of_love.jpg",
+  "credit": "Image: Wikimedia Commons, public domain"
+ },
+ "FRK|Comtesse d'Haussonville": {
+  "file": "frk_comtesse_d_haussonville.jpg",
+  "credit": "Image: Wikimedia Commons, public domain"
+ },
+ "GUG|Composition 8": {
+  "file": "gug_composition_8.jpg",
+  "credit": "Image: Wikimedia Commons, public domain"
+ },
+ "GUG|Yellow Cow": {
+  "file": "gug_yellow_cow.jpg",
+  "credit": "Image: Wikimedia Commons, public domain"
+ },
+ "GUG|Before the Mirror": {
+  "file": "gug_before_the_mirror.jpg",
+  "credit": "Image: Wikimedia Commons, public domain"
+ },
+ "MOMA|The Starry Night": {
+  "file": "moma_the_starry_night.jpg",
+  "credit": "Image: Wikimedia Commons, public domain"
+ },
+ "MOMA|Water Lilies": {
+  "file": "moma_water_lilies.jpg",
+  "credit": "Image: Wikimedia Commons, public domain"
+ },
+ "NYH|The Course of Empire": {
+  "file": "nyh_the_course_of_empire.jpg",
+  "credit": "Image: Wikimedia Commons, public domain"
+ },
+ "NYH|The Birds of America watercolors": {
+  "file": "nyh_the_birds_of_america_watercolors.jpg",
+  "credit": "Image: Wikimedia Commons, public domain"
+ },
+ "WHI|Dempsey and Firpo": {
+  "file": "whi_dempsey_and_firpo.jpg",
+  "credit": "Image: Wikimedia Commons, public domain"
+ },
+ "BKM|A Storm in the Rocky Mountains, Mt. Rosalie": {
+  "file": "bkm_a_storm_in_the_rocky_mountains_mt_rosalie.jpg",
+  "credit": "Image: Wikimedia Commons, public domain"
+ },
+ "BKM|George Washington": {
+  "file": "bkm_george_washington.jpg",
+  "credit": "Image: Wikimedia Commons, public domain"
+ },
+ "MCNY|How the Other Half Lives photographs": {
+  "file": "mcny_how_the_other_half_lives_photographs.jpg",
+  "credit": "Image: Wikimedia Commons, public domain"
+ },
+ "MCNY|Portrait of Elizabeth Schuyler Hamilton": {
+  "file": "mcny_portrait_of_elizabeth_schuyler_hamilton.jpg",
+  "credit": "Image: Wikimedia Commons, public domain"
+ },
+ "GUG|The rotunda": {
+  "file": "gug_the_rotunda.jpg",
+  "credit": "Photo: Antony-22, CC BY-SA 4.0, via Wikimedia Commons"
+ },
+ "TEN|Schneider's Lager Beer Saloon": {
+  "file": "ten_schneider_s_lager_beer_saloon.jpg",
+  "credit": "Photo: Bmzuckerman, CC BY 4.0, via Wikimedia Commons"
+ },
+ "TEN|The Rogarshevsky apartment": {
+  "file": "ten_the_rogarshevsky_apartment.jpg",
+  "credit": "Photo: Carol M. Highsmith, Library of Congress, public domain"
+ },
+ "PS1|The schoolhouse": {
+  "file": "ps1_the_schoolhouse.jpg",
+  "credit": "Photo: Jim.henderson, public domain, via Wikimedia Commons"
+ },
+ "ARM|Armstrong's trumpet": {
+  "file": "arm_armstrong_s_trumpet.jpg",
+  "credit": "Photo: Joe Mabel, CC BY-SA 3.0, via Wikimedia Commons"
+ },
+ "ARM|The Japanese inspired garden": {
+  "file": "arm_the_japanese_inspired_garden.jpg",
+  "credit": "Photo: Joe Mabel, CC BY-SA 3.0, via Wikimedia Commons"
+ },
+ "QNS|The Tiffany lamps": {
+  "file": "qns_the_tiffany_lamps.jpg",
+  "credit": "Photo: Joan Mulry, CC BY-SA 4.0, via Wikimedia Commons"
+ },
+ "QNS|The New York City Building": {
+  "file": "qns_the_new_york_city_building.jpg",
+  "credit": "Photo: Leo Chiou, CC BY-SA 4.0, via Wikimedia Commons"
+ },
+ "INT|Space Shuttle Enterprise": {
+  "file": "int_space_shuttle_enterprise.jpg",
+  "credit": "Photo: Ddcarnage, CC BY-SA 4.0, via Wikimedia Commons"
+ },
+ "INT|Concorde": {
+  "file": "int_concorde.jpg",
+  "credit": "Photo: Velkiira, CC BY-SA 2.0, via Wikimedia Commons"
+ },
+ "INT|Submarine Growler": {
+  "file": "int_submarine_growler.jpg",
+  "credit": "Photo: Jakub Hałun, CC BY 4.0, via Wikimedia Commons"
+ },
+ "INT|Blackbird spy plane": {
+  "file": "int_blackbird_spy_plane.jpg",
+  "credit": "Photo: Jakub Hałun, CC BY 4.0, via Wikimedia Commons"
+ },
+ "INT|The flight deck of Intrepid": {
+  "file": "int_the_flight_deck_of_intrepid.jpg",
+  "credit": "Photo: Balon Greyjoy, CC0, via Wikimedia Commons"
+ },
+ "INT|Avenger torpedo bomber": {
+  "file": "int_avenger_torpedo_bomber.jpg",
+  "credit": "Photo: Implacable18, CC BY-SA 4.0, via Wikimedia Commons"
+ },
+ "NAT|Tyrannosaurus rex": {
+  "file": "nat_tyrannosaurus_rex.jpg",
+  "credit": "Photo: InSapphoWeTrust, CC BY-SA 2.0, via Wikimedia Commons"
+ },
+ "NAT|The Star of India": {
+  "file": "nat_the_star_of_india.jpg",
+  "credit": "Photo: Vicpeters, CC BY 4.0, via Wikimedia Commons"
+ },
+ "NAT|Ahnighito": {
+  "file": "nat_ahnighito.jpg",
+  "credit": "Photo: Mike Cassano, CC BY 2.0, via Wikimedia Commons"
+ },
+ "NAT|The African elephants": {
+  "file": "nat_the_african_elephants.jpg",
+  "credit": "Photo: Evolutionnumber9, CC BY-SA 4.0, via Wikimedia Commons"
+ },
+ "SEA|Wavertree": {
+  "file": "sea_wavertree.jpg",
+  "credit": "Photo: Jim.henderson, CC0, via Wikimedia Commons"
+ },
+ "SEA|Lightship Ambrose": {
+  "file": "sea_lightship_ambrose.jpg",
+  "credit": "Photo: NYC-Man2026, CC BY 4.0, via Wikimedia Commons"
+ },
+ "SEA|Schooner Pioneer": {
+  "file": "sea_schooner_pioneer.jpg",
+  "credit": "Photo: Joe Mabel, CC BY-SA 3.0, via Wikimedia Commons"
+ },
+ "SEA|Tugboat W.O. Decker": {
+  "file": "sea_tugboat_w_o_decker.jpg",
+  "credit": "Photo: Joe Schneid, CC BY 3.0, via Wikimedia Commons"
+ },
+ "SEA|Bowne & Co.": {
+  "file": "sea_bowne_co.jpg",
+  "credit": "Photo: Nol-ellis, CC BY-SA 4.0, via Wikimedia Commons"
+ },
+ "SEA|Schermerhorn Row": {
+  "file": "sea_schermerhorn_row.jpg",
+  "credit": "Photo: Jim.henderson, public domain, via Wikimedia Commons"
+ },
+ "TRA|The Court Street station": {
+  "file": "tra_the_court_street_station.jpg",
+  "credit": "Photo: Marcin Wichary, CC BY 2.0, via Wikimedia Commons"
+ },
+ "TRA|The wooden elevated cars": {
+  "file": "tra_the_wooden_elevated_cars.jpg",
+  "credit": "Photo: King of Hearts, CC BY-SA 4.0, via Wikimedia Commons"
+ },
+ "TRA|City Car Number 100": {
+  "file": "tra_city_car_number_100.jpg",
+  "credit": "Photo: EmperorOfNYC, CC BY 4.0, via Wikimedia Commons"
+ },
+ "TRA|The Money Train": {
+  "file": "tra_the_money_train.jpg",
+  "credit": "Photo: Annie Mole, CC BY 2.0, via Wikimedia Commons"
+ },
+ "TRA|The turnstile collection": {
+  "file": "tra_the_turnstile_collection.jpg",
+  "credit": "Photo: Nick-D, CC BY-SA 3.0, via Wikimedia Commons"
+ },
+ "TRA|The fare tokens": {
+  "file": "tra_the_fare_tokens.jpg",
+  "credit": "Photo: Ɱ, CC BY-SA 3.0, via Wikimedia Commons"
+ },
+ "BKM|Bird Lady": {
+  "file": "bkm_bird_lady.jpg",
+  "credit": "Photo: Heidi Kontkanen, CC BY-SA 4.0, via Wikimedia Commons"
+ },
+ "NYH|George Washington's inaugural armchair": {
+  "file": "nyh_george_washington_s_inaugural_armchair.jpg",
+  "credit": "Photo: Wikipedia Loves Art participant The_Grotto, CC BY-SA 2.5, via Wikimedia Commons"
+ },
+ "CLO|The Fuentidueña Apse": {
+  "file": "clo_the_fuentiduena_apse.jpg",
+  "credit": "Photo: Ron Sterling, CC BY-SA 4.0, via Wikimedia Commons"
+ },
+ "SIM|Building A": {
+  "file": "sim_building_a.jpg",
+  "credit": "Photo: LJR Photography, CC BY-SA 4.0, via Wikimedia Commons"
+ },
+ "MCNY|Changing New York photographs": {
+  "file": "mcny_changing_new_york_photographs.jpg",
+  "credit": "Photo: Berenice Abbott, Federal Art Project, public domain, via Wikimedia Commons"
+ },
+ "NAT|The Titanosaur": {
+  "file": "nat_the_titanosaur.jpg",
+  "credit": "Photo: D. Benjamin Miller, CC0, via Wikimedia Commons"
+ }
+}

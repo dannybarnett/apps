@@ -1,0 +1,3158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Museum Line</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="A board game for 2 to 6 players: ride the New York City subway from Grand Central and collect treasures from 21 museums.">
+<style>
+/* Museum Line: everything around the board. Light theme only. */
+
+:root {
+  --ink: #141414;
+  --paper: #f5f2ea;
+  --panel: #ffffff;
+  --muted: #6b6b6b;
+  --rule: #d9d4c7;
+  --sign: #141414;
+  --sign-text: #ffffff;
+  --accent: #fccc0a;
+  --water: #dfe9ee;
+  --land: #ece7da;
+  --radius: 10px;
+
+  --focus: #0039a6;
+  --shadow: 0 1px 0 rgba(20, 20, 20, .06), 0 6px 18px rgba(20, 20, 20, .08);
+  --font: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+h1, h2, h3, p, ol, ul { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+[hidden] { display: none !important; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sign :focus-visible, .modal-head :focus-visible { outline-color: var(--accent); }
+
+/* ---------- App frame ---------- */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+}
+
+/* ---------- Sign band (header) ---------- */
+
+.sign {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 60px;
+  padding: 12px 20px 8px;
+  background: var(--sign);
+  color: var(--sign-text);
+}
+/* the thin white rule that runs along the top of a station sign */
+.sign::before {
+  content: "";
+  position: absolute; left: 0; right: 0; top: 6px;
+  height: 2px; background: var(--sign-text); opacity: .95;
+}
+.sign-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sign-title h1 {
+  font-size: 24px; font-weight: 700; letter-spacing: -.02em; line-height: 1;
+  white-space: nowrap;
+}
+.sign-mark {
+  flex: none;
+  display: inline-grid; place-items: center;
+  width: 32px; height: 32px; border-radius: 50%;
+  background: var(--accent); color: var(--ink);
+  font-weight: 700; font-size: 19px; line-height: 1;
+}
+.sign-round {
+  margin-left: auto;
+  font-size: 17px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap;
+}
+.sign-round b { font-size: 21px; font-variant-numeric: tabular-nums; }
+.sign-btn {
+  flex: none;
+  min-height: 40px; padding: 0 16px;
+  background: transparent; color: var(--sign-text);
+  border: 2px solid rgba(255, 255, 255, .55); border-radius: 999px;
+  font-weight: 700; font-size: 14px;
+}
+.sign-btn:hover { background: var(--sign-text); color: var(--ink); border-color: var(--sign-text); }
+
+/* ---------- Shared pieces ---------- */
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.card-band {
+  padding: 10px 18px 9px;
+  background: var(--sign); color: var(--sign-text);
+  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+  font-weight: 700; font-size: 17px; letter-spacing: -.01em;
+}
+.card-pad { padding: 18px; }
+
+.bullet {
+  flex: none;
+  display: inline-grid; place-items: center;
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--muted); color: #fff;
+  font-weight: 700; font-size: 15px; line-height: 1;
+  text-transform: uppercase;
+}
+.bullet-lg { width: 46px; height: 46px; font-size: 25px; }
+.bullet-sm { width: 22px; height: 22px; font-size: 12px; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 10px 18px;
+  background: var(--panel); color: var(--ink);
+  border: 2px solid var(--ink); border-radius: var(--radius);
+  font-weight: 700; font-size: 16px; line-height: 1.15; letter-spacing: -.005em;
+  text-align: center;
+  transition: transform .08s ease, background-color .12s ease, box-shadow .12s ease;
+}
+.btn:hover:not(:disabled) { background: #f1eee6; }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: .45; }
+.btn-primary { background: var(--ink); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: #2d2d2d; }
+.btn-accent { background: var(--accent); box-shadow: 0 3px 0 var(--ink); }
+.btn-accent:hover:not(:disabled) { background: #ffd938; }
+.btn-accent:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.btn-big { width: 100%; min-height: 58px; font-size: 19px; }
+.btn-wide { width: 100%; }
+
+.eyebrow {
+  font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---------- Setup ---------- */
+
+.setup { flex: 1; min-height: 0; overflow-y: auto; }
+.setup-inner { max-width: 1080px; margin: 0 auto; padding: 36px 24px 56px; }
+
+.hero { max-width: 720px; margin-bottom: 28px; }
+.hero-bullets { display: flex; gap: 6px; margin-bottom: 18px; }
+.hero-bullets span {
+  display: inline-grid; place-items: center;
+  width: 44px; height: 44px; border-radius: 50%;
+  color: #fff; font-weight: 700; font-size: 24px; line-height: 1;
+}
+.hero h2 { font-size: 40px; line-height: 1.05; letter-spacing: -.03em; font-weight: 700; }
+.hero p { margin-top: 12px; font-size: 18px; color: #3d3d3d; max-width: 60ch; }
+
+.setup-grid {
+  display: grid; gap: 24px; align-items: start;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+
+.field { display: flex; flex-direction: column; gap: 8px; }
+.field-label { font-weight: 700; font-size: 15px; }
+.field-hint { font-size: 14px; color: var(--muted); }
+
+.count-picker { display: flex; gap: 8px; flex-wrap: wrap; }
+.count-btn {
+  width: 48px; height: 48px; border-radius: 50%;
+  background: var(--panel); border: 2px solid var(--ink);
+  font-weight: 700; font-size: 20px; line-height: 1;
+}
+.count-btn:hover { background: #f1eee6; }
+.count-btn[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+.player-rows { margin: 18px 0; border-top: 1px solid var(--rule); }
+.player-row {
+  display: grid; align-items: center; gap: 12px;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.player-row .bullet { width: 36px; height: 36px; font-size: 19px; }
+.name-input {
+  width: 100%; min-height: 46px; padding: 8px 12px;
+  background: #fff; border: 2px solid var(--rule); border-radius: 8px;
+  font-weight: 700; font-size: 17px;
+}
+.name-input:hover { border-color: #b9b3a3; }
+.name-input:focus { border-color: var(--ink); outline: 3px solid var(--focus); outline-offset: 1px; }
+
+.swatches { display: flex; gap: 2px; }
+.swatch {
+  position: relative;
+  width: 34px; height: 44px; padding: 0;
+  background: transparent; border: 0; border-radius: 8px;
+}
+.swatch i {
+  position: absolute; left: 50%; top: 50%;
+  width: 24px; height: 24px; margin: -12px 0 0 -12px;
+  border-radius: 50%; background: var(--c);
+  transition: transform .1s ease;
+}
+.swatch:hover i { transform: scale(1.12); }
+.swatch.is-taken i { opacity: .28; }
+.swatch.is-taken:hover i { opacity: .7; }
+.swatch[aria-pressed="true"] i {
+  box-shadow: 0 0 0 3px #fff, 0 0 0 5.5px var(--ink);
+}
+
+.field-rounds { margin-bottom: 22px; }
+.stepper { display: inline-flex; align-items: stretch; align-self: flex-start; }
+.step-btn {
+  position: relative;
+  width: 48px; height: 48px;
+  background: var(--panel); border: 2px solid var(--ink);
+}
+.step-btn:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.step-btn:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.step-btn:hover:not(:disabled) { background: #f1eee6; }
+.step-btn:disabled { opacity: .4; }
+.step-btn:focus-visible { z-index: 1; }
+.glyph-minus, .glyph-plus {
+  position: absolute; left: 50%; top: 50%;
+  width: 16px; height: 3px; margin: -1.5px 0 0 -8px; background: var(--ink);
+}
+.glyph-plus::after {
+  content: ""; position: absolute; left: 6.5px; top: -6.5px; width: 3px; height: 16px; background: var(--ink);
+}
+.step-value {
+  width: 72px; height: 48px; padding: 0;
+  border: 2px solid var(--ink); border-left: 0; border-right: 0; border-radius: 0;
+  background: #fff; text-align: center;
+  font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums;
+}
+.step-value:focus { outline: 3px solid var(--focus); outline-offset: 1px; position: relative; z-index: 1; }
+
+.setup-note {
+  margin-bottom: 14px; padding: 10px 12px;
+  background: #fff6cf; border-left: 4px solid var(--accent); border-radius: 4px;
+  font-size: 15px;
+}
+
+.rules { counter-reset: rule; display: grid; gap: 14px; }
+.rules li {
+  counter-increment: rule;
+  position: relative; padding-left: 40px; min-height: 28px;
+  font-size: 16px;
+}
+.rules li::before {
+  content: counter(rule);
+  position: absolute; left: 0; top: -1px;
+  display: grid; place-items: center;
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--ink); color: #fff; font-weight: 700; font-size: 15px;
+}
+.rules-tip {
+  margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule);
+  font-size: 15px; color: var(--muted);
+}
+
+/* ---------- Play layout ---------- */
+
+.play {
+  flex: 1; min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 372px;
+}
+
+.board { position: relative; min-width: 0; min-height: 0; background: var(--paper); }
+#map { position: absolute; inset: 0; overflow: auto; }
+
+.panel {
+  min-height: 0; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 16px;
+  background: #ebe7dc;
+  border-left: 1px solid var(--rule);
+}
+
+/* ---------- Turn card ---------- */
+
+.turn { padding: 16px; border-top: 6px solid var(--turn-color, var(--ink)); }
+.turn-head { display: flex; align-items: center; gap: 12px; }
+.turn-who { flex: 1; min-width: 0; }
+.turn-who h2 {
+  font-size: 26px; line-height: 1.1; letter-spacing: -.02em; font-weight: 700;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.turn-where {
+  font-size: 14px; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.die-wrap { flex: none; }
+.die {
+  display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+  gap: 2px;
+  width: 64px; height: 64px; padding: 9px;
+  background: #fff; border: 3px solid var(--ink); border-radius: 14px;
+  box-shadow: 0 4px 0 var(--ink);
+}
+.die .pip {
+  place-self: center;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--ink); opacity: 0;
+}
+.die[data-face="0"] { background: #f4f1e9; border-style: dashed; box-shadow: none; }
+.die[data-face="1"] .pip:nth-child(5),
+.die[data-face="2"] .pip:nth-child(1), .die[data-face="2"] .pip:nth-child(9),
+.die[data-face="3"] .pip:nth-child(1), .die[data-face="3"] .pip:nth-child(5), .die[data-face="3"] .pip:nth-child(9),
+.die[data-face="4"] .pip:nth-child(1), .die[data-face="4"] .pip:nth-child(3), .die[data-face="4"] .pip:nth-child(7), .die[data-face="4"] .pip:nth-child(9),
+.die[data-face="5"] .pip:nth-child(1), .die[data-face="5"] .pip:nth-child(3), .die[data-face="5"] .pip:nth-child(5), .die[data-face="5"] .pip:nth-child(7), .die[data-face="5"] .pip:nth-child(9),
+.die[data-face="6"] .pip:nth-child(1), .die[data-face="6"] .pip:nth-child(3), .die[data-face="6"] .pip:nth-child(4), .die[data-face="6"] .pip:nth-child(6), .die[data-face="6"] .pip:nth-child(7), .die[data-face="6"] .pip:nth-child(9) { opacity: 1; }
+
+.die.is-rolling { animation: die-shake .36s linear infinite; }
+.die.is-landed { animation: die-land .28s ease-out; }
+@keyframes die-shake {
+  0% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-5px) rotate(-10deg); }
+  50% { transform: translateY(0) rotate(6deg); }
+  75% { transform: translateY(-3px) rotate(10deg); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+@keyframes die-land {
+  0% { transform: scale(1.18); }
+  60% { transform: scale(.96); }
+  100% { transform: scale(1); }
+}
+
+.prompt { margin-top: 14px; font-size: 17px; font-weight: 700; line-height: 1.3; }
+.actions { display: grid; gap: 10px; margin-top: 12px; }
+.actions:empty { display: none; }
+.actions .btn { width: 100%; min-height: 54px; font-size: 18px; }
+
+.dest-wrap { margin-top: 12px; border-top: 1px solid var(--rule); padding-top: 4px; }
+.dest-wrap summary {
+  min-height: 40px; display: flex; align-items: center; gap: 8px;
+  font-size: 15px; font-weight: 700; cursor: pointer; border-radius: 6px;
+  list-style: none;
+}
+.dest-wrap summary::-webkit-details-marker { display: none; }
+.dest-wrap summary::before {
+  content: ""; width: 7px; height: 7px; margin-left: 3px;
+  border-right: 2.5px solid var(--ink); border-bottom: 2.5px solid var(--ink);
+  transform: rotate(-45deg); transition: transform .12s ease;
+}
+.dest-wrap[open] summary::before { transform: rotate(45deg); }
+.dest-list { display: grid; gap: 6px; max-height: 260px; overflow-y: auto; padding: 4px 3px 4px; }
+.dest-btn {
+  width: 100%; min-height: 44px; padding: 8px 12px;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  background: #fff; border: 1.5px solid var(--rule); border-radius: 8px;
+  text-align: left; font-size: 15px; font-weight: 700; line-height: 1.25;
+}
+.dest-btn:hover { border-color: var(--ink); background: #faf8f2; }
+.dest-btn small { font-size: 13px; font-weight: 400; color: var(--muted); }
+.dest-btn.has-museum { border-left: 5px solid var(--accent); }
+
+.lastline {
+  margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule);
+  font-size: 14px; color: var(--muted);
+}
+
+.turn.is-over .bullet-lg, .turn.is-over .die-wrap { display: none; }
+
+/* ---------- Scoreboard ---------- */
+
+.scores { padding: 14px 16px 8px; }
+.scores-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.scores-head h2 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.stock-total { font-size: 13px; color: var(--muted); white-space: nowrap; }
+
+.score-row {
+  position: relative;
+  display: flex; align-items: center; gap: 10px;
+  min-height: 46px; padding: 6px 8px 6px 10px; margin: 0 -8px;
+  border-radius: 8px;
+}
+.score-row + .score-row { margin-top: 2px; }
+.score-row.is-current { background: #fff6cf; box-shadow: inset 4px 0 0 var(--accent); }
+.score-name {
+  flex: 1; min-width: 0; font-weight: 700; font-size: 16px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.score-tag {
+  flex: none; padding: 3px 7px; border-radius: 4px;
+  background: var(--ink); color: #fff;
+  font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+}
+.score-count {
+  flex: none; min-width: 30px; text-align: right;
+  font-weight: 700; font-size: 22px; letter-spacing: -.02em; font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Toast ---------- */
+
+.toast {
+  position: absolute; left: 50%; top: 16px; z-index: 5;
+  transform: translateX(-50%);
+  width: max-content; max-width: min(460px, calc(100% - 32px));
+  padding: 12px 18px;
+  background: var(--ink); color: #fff;
+  border-left: 6px solid var(--accent); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(20, 20, 20, .28);
+  font-weight: 700; font-size: 15px; line-height: 1.3;
+  animation: toast-in .2s ease-out;
+}
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* ---------- Dialogs ---------- */
+
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 50;
+  display: grid; place-items: center;
+  padding: 20px;
+  background: rgba(20, 20, 20, .55);
+  animation: fade-in .16s ease-out;
+}
+.modal {
+  display: flex; flex-direction: column;
+  width: 100%; max-width: 600px; max-height: 100%;
+  background: var(--paper);
+  border-radius: 14px; overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .4);
+  animation: modal-in .2s ease-out;
+}
+.modal-wide { max-width: 860px; }
+.modal-narrow { max-width: 440px; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modal-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+.modal-head {
+  position: relative; flex: none;
+  display: flex; align-items: center; gap: 12px;
+  padding: 18px 14px 12px 20px;
+  background: var(--sign); color: var(--sign-text);
+}
+.modal-head::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 2px; background: #fff;
+}
+.modal-head h2 { flex: 1; min-width: 0; font-size: 22px; line-height: 1.15; letter-spacing: -.02em; font-weight: 700; }
+.modal-head .eyebrow { color: #bdbdbd; margin-bottom: 2px; }
+.modal-headtext { flex: 1; min-width: 0; }
+.modal-close {
+  flex: none; position: relative;
+  width: 44px; height: 44px; padding: 0;
+  background: transparent; border: 2px solid transparent; border-radius: 50%;
+}
+.modal-close:hover { border-color: rgba(255, 255, 255, .6); }
+.modal-close::before, .modal-close::after {
+  content: ""; position: absolute; left: 50%; top: 50%;
+  width: 18px; height: 2.5px; margin: -1.25px 0 0 -9px; background: #fff;
+}
+.modal-close::before { transform: rotate(45deg); }
+.modal-close::after { transform: rotate(-45deg); }
+
+.modal-body { flex: 1; min-height: 0; overflow-y: auto; padding: 20px; }
+.modal-foot {
+  flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px;
+  padding: 14px 20px; background: var(--panel); border-top: 1px solid var(--rule);
+}
+.modal-foot .btn { min-width: 150px; }
+
+/* drawer variant: slides in from the right on wide screens */
+.modal-backdrop.is-drawer { place-items: stretch end; padding: 0; }
+.modal-backdrop.is-drawer .modal {
+  max-width: 480px; height: 100%; border-radius: 0;
+  animation-name: drawer-in;
+}
+@keyframes drawer-in { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- Treasure reveal ---------- */
+
+.reveal-lead { font-size: 18px; font-weight: 700; line-height: 1.3; }
+.reveal-roll { margin-top: 6px; font-size: 15px; color: #3d3d3d; }
+.reveal-cards {
+  display: grid; gap: 14px; margin-top: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+}
+.tcard {
+  display: flex; flex-direction: column;
+  background: #fff; border: 1px solid var(--rule); border-radius: var(--radius);
+  box-shadow: var(--shadow); overflow: hidden;
+  animation: card-in .5s cubic-bezier(.2, .9, .3, 1.15) both;
+  animation-delay: calc(var(--i, 0) * .38s + .15s);
+}
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(22px) scale(.94) rotate(-1.5deg); }
+  to { opacity: 1; transform: none; }
+}
+.tcard-top {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px; background: var(--sign); color: #fff;
+  font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; line-height: 1.25;
+}
+.tcard-top .tcard-museum { flex: 1; min-width: 0; }
+.tcard-num {
+  flex: none; display: inline-grid; place-items: center;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--accent); color: var(--ink); font-size: 12px; letter-spacing: 0;
+}
+.tcard-body { flex: 1; padding: 14px 14px 16px; border-bottom: 5px solid var(--c, var(--accent)); }
+.tcard-name { font-size: 23px; line-height: 1.12; letter-spacing: -.02em; font-weight: 700; }
+.tcard-note { margin-top: 8px; font-size: 15px; color: #333; }
+
+/* ---------- Museum info ---------- */
+
+.info-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.chip {
+  display: inline-flex; align-items: center; min-height: 28px; padding: 3px 11px;
+  background: #fff; border: 1.5px solid var(--ink); border-radius: 999px;
+  font-size: 13px; font-weight: 700;
+}
+.chip-dark { background: var(--ink); color: #fff; }
+.info-block { margin-bottom: 18px; }
+.info-block h3, .section-title {
+  margin-bottom: 6px;
+  font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+}
+.info-block p { font-size: 16px; }
+.tlist { background: #fff; border: 1px solid var(--rule); border-radius: var(--radius); }
+.tlist li {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 11px 14px; font-weight: 700; font-size: 16px;
+}
+.tlist li + li { border-top: 1px solid var(--rule); }
+.tlist .is-gone .tname { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--muted); font-weight: 400; }
+.credit { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; color: #3d3d3d; }
+
+/* ---------- Collections ---------- */
+
+.coll + .coll { margin-top: 22px; }
+.coll-head {
+  display: flex; align-items: center; gap: 10px;
+  padding-bottom: 8px; border-bottom: 3px solid var(--ink);
+}
+.coll-head h3 { flex: 1; min-width: 0; font-size: 19px; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coll-count { font-weight: 700; font-size: 14px; color: var(--muted); white-space: nowrap; }
+.coll-empty { padding: 12px 0 0; color: var(--muted); font-size: 15px; }
+.coll-museum { margin-top: 14px; }
+.coll-museum h4 { margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.coll-items { display: grid; gap: 6px; }
+.coll-items li {
+  padding: 9px 12px; background: #fff; border: 1px solid var(--rule);
+  border-left: 5px solid var(--c, var(--ink)); border-radius: 6px;
+}
+.coll-items b { display: block; font-size: 16px; line-height: 1.25; }
+.coll-items span { display: block; margin-top: 2px; font-size: 14px; color: #444; }
+
+/* ---------- Game over ---------- */
+
+.over-winner {
+  display: flex; align-items: center; gap: 14px;
+  padding: 16px 18px; margin-bottom: 8px;
+  background: var(--accent); border: 2px solid var(--ink); border-radius: var(--radius);
+}
+.over-winner .bullets { display: flex; flex: none; }
+.over-winner .bullets .bullet { box-shadow: 0 0 0 3px var(--accent); }
+.over-winner .bullets .bullet + .bullet { margin-left: -10px; }
+.over-winner p { font-size: 22px; line-height: 1.15; letter-spacing: -.02em; font-weight: 700; }
+.over-why { margin-bottom: 20px; font-size: 15px; color: #3d3d3d; }
+.standings { margin-bottom: 26px; background: #fff; border: 1px solid var(--rule); border-radius: var(--radius); }
+.standings li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.standings li + li { border-top: 1px solid var(--rule); }
+.standings .rank { width: 22px; font-weight: 700; font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.standings .sname { flex: 1; min-width: 0; font-weight: 700; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.standings .scount { font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+.standings .is-winner { background: #fff6cf; }
+
+.confirm-text { font-size: 17px; }
+
+/* ---------- Wide screen polish ---------- */
+
+@media (min-width: 1100px) {
+  .sign { padding-left: 28px; padding-right: 28px; }
+  .sign-title h1 { font-size: 28px; }
+  .sign-mark { width: 36px; height: 36px; font-size: 21px; }
+}
+
+/* ---------- Medium: stack the setup columns ---------- */
+
+@media (max-width: 900px) {
+  .setup-grid { grid-template-columns: minmax(0, 1fr); }
+  .hero h2 { font-size: 32px; }
+}
+
+/* ---------- Phones: bottom sheet ---------- */
+
+@media (max-width: 719.98px) {
+  .sign { min-height: 52px; padding: 12px 12px 6px; gap: 10px; }
+  .sign-title { gap: 8px; }
+  .sign-title h1 { font-size: 19px; }
+  .sign-mark { width: 26px; height: 26px; font-size: 15px; }
+  .sign-round { font-size: 14px; }
+  .sign-round b { font-size: 16px; }
+  .sign-btn { min-height: 36px; padding: 0 12px; font-size: 13px; }
+
+  .setup-inner { padding: 22px 14px 40px; }
+  .hero { margin-bottom: 20px; }
+  .hero-bullets span { width: 34px; height: 34px; font-size: 19px; }
+  .hero h2 { font-size: 27px; }
+  .hero p { font-size: 16px; }
+  .card-pad { padding: 14px; }
+  .player-row { grid-template-columns: 32px minmax(0, 1fr); row-gap: 4px; padding: 10px 0 6px; }
+  .player-row .bullet { width: 32px; height: 32px; font-size: 17px; }
+  .player-row .swatches { grid-column: 2; justify-content: space-between; max-width: 260px; }
+  .swatch { width: 40px; }
+
+  .play { display: flex; flex-direction: column; }
+  .board { flex: 1 1 auto; min-height: 38vh; }
+  .panel {
+    flex: 0 1 auto; max-height: 56vh; max-height: 56dvh;
+    gap: 8px; padding: 10px 10px 12px;
+    background: var(--panel);
+    border-left: 0; border-top: 3px solid var(--ink);
+    border-radius: 16px 16px 0 0; margin-top: -14px; position: relative; z-index: 2;
+    box-shadow: 0 -8px 24px rgba(20, 20, 20, .16);
+  }
+  .panel .card { border: 0; box-shadow: none; border-radius: 0; }
+  .turn { padding: 4px 4px 0; border-top: 0; }
+  .bullet-lg { width: 38px; height: 38px; font-size: 20px; }
+  .turn-who h2 { font-size: 21px; }
+  .eyebrow { font-size: 11px; }
+  .die { width: 50px; height: 50px; padding: 7px; border-radius: 11px; box-shadow: 0 3px 0 var(--ink); }
+  .die .pip { width: 8px; height: 8px; }
+  .prompt { margin-top: 8px; font-size: 15px; }
+  .actions { margin-top: 8px; gap: 8px; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .actions .btn { min-height: 50px; font-size: 16px; padding: 8px 10px; }
+  .dest-wrap { margin-top: 6px; }
+  .dest-list { max-height: 24vh; }
+  .lastline { margin-top: 8px; padding-top: 6px; font-size: 13px; }
+
+  .scores { padding: 6px 4px 0; border-top: 1px solid var(--rule) !important; }
+  .scores-head { margin-bottom: 4px; }
+  .scores-head h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .score-list { display: flex; gap: 6px; overflow-x: auto; padding: 3px 3px 6px; margin: 0 -3px; }
+  .score-row {
+    flex: none; min-height: 40px; margin: 0; padding: 4px 10px 4px 6px; gap: 7px;
+    border: 1.5px solid var(--rule); border-radius: 999px; max-width: 190px;
+  }
+  .score-row + .score-row { margin-top: 0; }
+  .score-row.is-current { box-shadow: none; border-color: var(--ink); }
+  .score-row .bullet { width: 26px; height: 26px; font-size: 14px; }
+  .score-name { font-size: 14px; flex: 0 1 auto; }
+  .score-tag { display: none; }
+  .score-count { min-width: 0; font-size: 17px; }
+  #collection-btn { min-height: 44px; font-size: 15px; }
+
+  .toast { top: 10px; font-size: 14px; padding: 10px 14px; }
+
+  .modal-backdrop, .modal-backdrop.is-drawer { place-items: end stretch; padding: 28px 0 0; }
+  .modal, .modal-backdrop.is-drawer .modal {
+    max-width: none; height: auto; max-height: 100%;
+    border-radius: 16px 16px 0 0; animation-name: modal-in;
+  }
+  .modal-head { padding: 18px 8px 10px 16px; }
+  .modal-head h2 { font-size: 19px; }
+  .modal-body { padding: 16px; }
+  .modal-foot { padding: 12px 16px; }
+  .modal-foot .btn { flex: 1 1 140px; min-width: 0; }
+  .tcard-name { font-size: 21px; }
+  .over-winner p { font-size: 19px; }
+}
+
+/* ---------- Reduced motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Treasure art: icon or real thumbnail */
+.tart { display: inline-grid; place-items: center; width: 64px; height: 64px; flex: none; border-radius: 8px;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--rule); overflow: hidden; }
+.tart svg { width: 62%; height: 62%; }
+.tart--img { background: #111; border-color: #111; }
+.tart--img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tart-sm { width: 36px; height: 36px; border-radius: 6px; }
+.tcard-art { display: grid; place-items: center; padding: 14px 14px 0; }
+.tcard-art .tart { width: 100%; height: 120px; color: var(--c, var(--ink)); }
+.tcard-art .tart svg { width: auto; height: 62%; }
+.tcard-credit { margin-top: 8px; font-size: 11px; color: var(--muted); }
+.coll-item { display: flex; gap: 10px; align-items: flex-start; }
+.coll-item > div { min-width: 0; }
+.tlist .tname { flex: 1; min-width: 0; }
+.tlist li { justify-content: flex-start; }
+.tcard-art .tart--img { height: 170px; background: #141414; }
+.tcard-art .tart--img img { object-fit: contain; }
+.tart { position: relative; }
+.tart--img img { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+</style>
+</head>
+<body>
+<div id="app" class="app" data-screen="setup">
+
+  <header class="sign">
+    <div class="sign-title">
+      <span class="sign-mark" aria-hidden="true">M</span>
+      <h1>Museum Line</h1>
+    </div>
+    <p id="round-label" class="sign-round" hidden>Round <b id="round-now">1</b> of <b id="round-max">30</b></p>
+    <button type="button" id="restart-btn" class="sign-btn" hidden>Restart</button>
+  </header>
+
+  <section id="setup" class="setup" aria-labelledby="setup-title">
+    <div class="setup-inner">
+
+      <div class="hero">
+        <div class="hero-bullets" aria-hidden="true">
+          <span style="background:#EE352E">M</span><span style="background:#0039A6">U</span><span style="background:#00933C">S</span><span style="background:#FF6319">E</span><span style="background:#B933AD">U</span><span style="background:#996633">M</span>
+        </div>
+        <h2 id="setup-title">Ride the subway. Collect the treasures.</h2>
+        <p>A board game for 2 to 6 players sharing one screen. Start at Grand Central, roll your way to 21 New York City museums, and bring home the most treasures.</p>
+      </div>
+
+      <div class="setup-grid">
+
+        <div class="card setup-card">
+          <div class="card-band">Who is playing</div>
+          <div class="card-pad">
+
+            <div class="field">
+              <span class="field-label" id="count-label">Players</span>
+              <div id="count-picker" class="count-picker" role="group" aria-labelledby="count-label"></div>
+            </div>
+
+            <ol id="player-rows" class="player-rows"></ol>
+
+            <div class="field field-rounds">
+              <label class="field-label" for="rounds-input">Rounds</label>
+              <div class="stepper">
+                <button type="button" id="rounds-less" class="step-btn" aria-label="Fewer rounds"><span class="glyph-minus" aria-hidden="true"></span></button>
+                <input id="rounds-input" class="step-value" type="text" inputmode="numeric" autocomplete="off" maxlength="2" aria-describedby="rounds-hint">
+                <button type="button" id="rounds-more" class="step-btn" aria-label="More rounds"><span class="glyph-plus" aria-hidden="true"></span></button>
+              </div>
+              <span class="field-hint" id="rounds-hint">From 5 to 60. In one round every player takes one turn.</span>
+            </div>
+
+            <p id="setup-note" class="setup-note" hidden></p>
+            <button type="button" id="start-btn" class="btn btn-accent btn-big">Start the game</button>
+          </div>
+        </div>
+
+        <div class="card setup-card">
+          <div class="card-band">How to play</div>
+          <div class="card-pad">
+            <ol class="rules">
+              <li>Everyone starts at Grand Central. Each museum holds six treasures.</li>
+              <li>Roll the die and ride that many stops by the most direct route. You may change lines where they cross, but you cannot double back or loop around to reach a closer stop.</li>
+              <li>To visit a museum in the middle of a line, your move must end exactly on its station. Riding past collects nothing.</li>
+              <li>At the end of a line the train stops, so any roll that is big enough gets you to the museum there.</li>
+              <li>Land on a museum with treasures and you roll again: take that many treasures, or all that are left.</li>
+              <li>Start your turn on a museum that still has treasures? You may stay and roll to collect again instead of moving.</li>
+              <li>The game ends after the last round, or when every treasure is gone. Most treasures wins; a tie is a shared win.</li>
+            </ol>
+            <p class="rules-tip">Tip: during the game, select any museum on the map to see what it holds and how to get there in real life.</p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <main id="play" class="play" hidden>
+
+    <div class="board">
+      <div id="map"></div>
+      <div id="toast" class="toast" aria-hidden="true" hidden></div>
+    </div>
+
+    <aside id="panel" class="panel" aria-label="Game panel">
+
+      <section id="turn-card" class="card turn" aria-labelledby="turn-name">
+        <div class="turn-head">
+          <span id="turn-bullet" class="bullet bullet-lg" aria-hidden="true"></span>
+          <div class="turn-who">
+            <p class="eyebrow" id="turn-eyebrow">Now playing</p>
+            <h2 id="turn-name"></h2>
+            <p id="turn-where" class="turn-where"></p>
+          </div>
+          <div class="die-wrap">
+            <div id="die" class="die" data-face="0" role="img" aria-label="Die, not rolled yet">
+              <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+              <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+              <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+            </div>
+          </div>
+        </div>
+        <p id="turn-prompt" class="prompt"></p>
+        <div id="turn-actions" class="actions"></div>
+        <details id="dest-wrap" class="dest-wrap" hidden>
+          <summary>Or pick from a list</summary>
+          <ul id="dest-list" class="dest-list"></ul>
+        </details>
+        <p id="turn-last" class="lastline" hidden></p>
+      </section>
+
+      <section class="card scores" aria-labelledby="scores-title">
+        <div class="scores-head">
+          <h2 id="scores-title">Scoreboard</h2>
+          <span id="stock-total" class="stock-total"></span>
+        </div>
+        <ol id="score-list" class="score-list"></ol>
+      </section>
+
+      <button type="button" id="collection-btn" class="btn btn-wide">See collections</button>
+
+    </aside>
+  </main>
+</div>
+
+<div id="live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+<div id="modal-root"></div>
+
+<script>window.GAME_DATA = {"start": "gc", "rules": {"dice": 1, "rounds": 30, "noDoublingBackWithinMove": true, "movesTakeShortestRoute": true, "mayStayAndCollectAgain": true, "roundsConfigurable": true, "endWhenTreasuresGone": true, "exactRollForThroughMuseums": true, "anyRollReachesTerminus": true, "collectByDiceRoll": true, "maxTreasuresPerMuseum": 6}, "stations": [{"id": "gc", "name": "Grand Central 42 St", "museums": []}, {"id": "lex103", "name": "103 St (Lexington Av)", "museums": ["MCNY"]}, {"id": "lex96", "name": "96 St (Lexington Av)", "museums": []}, {"id": "lex86", "name": "86 St (Lexington Av)", "museums": ["GUG"]}, {"id": "lex77", "name": "77 St", "museums": ["MET"]}, {"id": "lex68", "name": "68 St Hunter College", "museums": ["FRK"]}, {"id": "lex59", "name": "59 St (Lexington Av)", "museums": []}, {"id": "lex51", "name": "51 St (Lexington Av 53 St)", "museums": []}, {"id": "park33", "name": "33 St", "museums": []}, {"id": "park23", "name": "23 St (Park Av)", "museums": []}, {"id": "usq", "name": "14 St Union Sq", "museums": []}, {"id": "bleecker", "name": "Bleecker St (Broadway Lafayette St)", "museums": []}, {"id": "canal_e", "name": "Canal St (Lafayette St)", "museums": []}, {"id": "bbch", "name": "Brooklyn Bridge City Hall", "museums": []}, {"id": "fulton", "name": "Fulton St", "museums": ["SEA"]}, {"id": "bowling", "name": "Bowling Green", "museums": []}, {"id": "boro", "name": "Borough Hall", "museums": ["TRA"]}, {"id": "atlantic", "name": "Atlantic Av Barclays Center", "museums": []}, {"id": "gap", "name": "Grand Army Plaza", "museums": []}, {"id": "epkwy", "name": "Eastern Parkway Brooklyn Museum", "museums": ["BKM"]}, {"id": "tsq", "name": "Times Sq 42 St", "museums": []}, {"id": "hy", "name": "34 St Hudson Yards", "museums": ["INT"]}, {"id": "bryant", "name": "5 Av Bryant Park", "museums": []}, {"id": "vernon", "name": "Vernon Blvd Jackson Av", "museums": []}, {"id": "courtsq", "name": "Court Sq", "museums": ["PS1"]}, {"id": "qbp", "name": "Queensboro Plaza", "museums": []}, {"id": "woodside", "name": "61 St Woodside", "museums": []}, {"id": "jackson", "name": "74 St Broadway (Jackson Heights)", "museums": []}, {"id": "junction", "name": "Junction Blvd", "museums": []}, {"id": "corona", "name": "103 St Corona Plaza", "museums": ["ARM"]}, {"id": "s111", "name": "111 St", "museums": []}, {"id": "willets", "name": "Mets Willets Point", "museums": ["QNS"]}, {"id": "a190", "name": "190 St", "museums": ["CLO"]}, {"id": "a168", "name": "168 St", "museums": []}, {"id": "a145", "name": "145 St", "museums": []}, {"id": "a125", "name": "125 St", "museums": ["SMH"]}, {"id": "a110", "name": "Cathedral Pkwy 110 St", "museums": []}, {"id": "a96", "name": "96 St (Central Park West)", "museums": []}, {"id": "a81", "name": "81 St Museum of Natural History", "museums": ["NAT"]}, {"id": "a72", "name": "72 St (Central Park West)", "museums": ["NYH"]}, {"id": "cc", "name": "59 St Columbus Circle", "museums": []}, {"id": "penn", "name": "34 St Penn Station", "museums": []}, {"id": "e23", "name": "23 St (8 Av)", "museums": []}, {"id": "e14", "name": "14 St (8 Av)", "museums": ["WHI"]}, {"id": "w4", "name": "West 4 St Washington Sq", "museums": []}, {"id": "canal_w", "name": "Canal St (6 Av)", "museums": []}, {"id": "fifth53", "name": "5 Av 53 St", "museums": ["MOMA"]}, {"id": "sev53", "name": "7 Av 53 St", "museums": []}, {"id": "rock", "name": "47 to 50 Sts Rockefeller Center", "museums": []}, {"id": "herald", "name": "34 St Herald Sq", "museums": []}, {"id": "six14", "name": "14 St (6 Av)", "museums": []}, {"id": "delancey", "name": "Delancey St Essex St", "museums": ["TEN"]}, {"id": "lex125", "name": "125 St (Lexington Av)", "museums": []}, {"id": "gc149", "name": "149 St Grand Concourse", "museums": []}, {"id": "yankee", "name": "161 St Yankee Stadium", "museums": ["BXM"]}, {"id": "stgeorge", "name": "St George Ferry Terminal", "museums": []}, {"id": "snug", "name": "Snug Harbor", "museums": ["SIM"]}, {"id": "a36", "name": "36 Av (Astoria)", "museums": ["MMI"]}, {"id": "fifth59", "name": "5 Av 59 St", "museums": []}, {"id": "sev57", "name": "57 St 7 Av", "museums": []}], "lines": [{"id": "green", "name": "Lexington Avenue", "trains": "4, 5, 6", "color": "#00933C", "stops": ["yankee", "gc149", "lex125", "lex103", "lex96", "lex86", "lex77", "lex68", "lex59", "lex51", "gc", "park33", "park23", "usq", "bleecker", "canal_e", "bbch", "fulton", "bowling", "boro"]}, {"id": "red", "name": "Brooklyn", "trains": "2, 3", "color": "#EE352E", "stops": ["boro", "atlantic", "gap", "epkwy"]}, {"id": "shuttle", "name": "42 Street Shuttle", "trains": "S", "color": "#808183", "stops": ["gc", "tsq"]}, {"id": "purple", "name": "Flushing", "trains": "7", "color": "#B933AD", "stops": ["hy", "tsq", "bryant", "gc", "vernon", "courtsq", "qbp", "woodside", "jackson", "junction", "corona", "s111", "willets"]}, {"id": "blue", "name": "Eighth Avenue and Central Park West", "trains": "A, B, C", "color": "#0039A6", "stops": ["a190", "a168", "a145", "a125", "a110", "a96", "a81", "a72", "cc", "tsq", "penn", "e23", "e14", "w4", "canal_w", "fulton"]}, {"id": "crosstown", "name": "53 Street", "trains": "E, M", "color": "#0039A6", "stops": ["courtsq", "lex51", "fifth53", "sev53", "tsq"]}, {"id": "orange", "name": "Sixth Avenue", "trains": "B, D, F, M", "color": "#FF6319", "stops": ["cc", "sev53", "rock", "bryant", "herald", "six14", "w4", "bleecker", "delancey"]}, {"id": "concourse", "name": "Concourse", "trains": "B, D", "color": "#FF6319", "stops": ["a145", "yankee"]}, {"id": "ferry", "name": "Staten Island Ferry and S40 bus", "trains": "Ferry, bus", "color": "#F2A900", "stops": ["bowling", "stgeorge", "snug"]}, {"id": "grey", "name": "14 Street", "trains": "L", "color": "#A7A9AC", "stops": ["e14", "six14", "usq"]}, {"id": "yellow", "name": "Broadway and Astoria", "trains": "N, Q, R, W", "color": "#FCCC0A", "stops": ["a36", "qbp", "lex59", "fifth59", "sev57", "tsq", "herald", "usq"]}], "museums": [{"code": "FRK", "name": "The Frick Collection", "borough": "Manhattan", "station": "lex68", "stopsFromGrandCentral": 3, "treasuresInPlay": 6, "terminus": false, "boardRoute": ["gc", "lex51", "lex59", "lex68"], "realRoute": "6 uptown to 68 St Hunter College, then walk west to Fifth Avenue.", "treasures": [{"name": "St. Francis in the Desert", "note": "Giovanni Bellini, about 1476 to 1478. The saint steps out of his cave into a glowing Italian landscape.", "kind": "painting", "image": "img/frk_st_francis_in_the_desert.jpg", "credit": "Image: Wikimedia Commons, public domain"}, {"name": "Sir Thomas More", "note": "Hans Holbein the Younger, 1527. A portrait famous for its velvet sleeves and five o'clock shadow.", "kind": "painting", "image": "img/frk_sir_thomas_more.jpg", "credit": "Image: Wikimedia Commons, public domain"}, {"name": "Mistress and Maid", "note": "Johannes Vermeer, about 1667. One of only about three dozen Vermeers in the world.", "kind": "painting", "image": "img/frk_mistress_and_maid.jpg", "credit": "Image: Wikimedia Commons, public domain"}, {"name": "Self Portrait", "note": "Rembrandt, 1658. The artist paints himself like a king while nearly bankrupt.", "kind": "painting", "image": "img/frk_self_portrait.jpg", "credit": "Image: Wikimedia Commons, public domain"}, {"name": "The Progress of Love", "note": "Jean Honoré Fragonard, begun 1771. A room of romantic panels first painted for Madame du Barry.", "kind": "painting", "image": "img/frk_the_progress_of_love.jpg", "credit": "Image: Wikimedia Commons, public domain"}, {"name": "Comtesse d'Haussonville", "note": "Jean Auguste Dominique Ingres, 1845. A young countess in blue silk, with her reflection in the mirror behind her.", "kind": "painting", "image": "img/frk_comtesse_d_haussonville.jpg", "credit": "Image: Wikimedia Commons, public domain"}]}, {"code": "MET", "name": "The Metropolitan Museum of Art", "borough": "Manhattan", "station": "lex77", "stopsFromGrandCentral": 4, "treasuresInPlay": 6, "terminus": false, "boardRoute": ["gc", "lex51", "lex59", "lex68", "lex77"], "realRoute": "6 uptown to 77 St (or 4, 5, 6 to 86 St), then walk west to Fifth Avenue.", "treasures": [{"name": "Washington Crossing the Delaware", "note": "Emanuel Leutze, 1851. More than 21 feet wide.", "kind": "painting", "image": "img/met_washington_crossing_the_delaware.jpg", "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"}, {"name": "The Temple of Dendur", "note": "An Egyptian temple from about 10 BCE (Before Common Era), rebuilt stone by stone inside a glass hall.", "kind": "building", "image": "img/met_the_temple_of_dendur.jpg", "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"}, {"name": "Madame X", "note": "John Singer Sargent, 1884. The portrait caused a scandal in Paris.", "kind": "painting", "image": "img/met_madame_x.jpg", "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"}, {"name": "Wheat Field with Cypresses", "note": "Vincent van Gogh, 1889.", "kind": "painting", "image": "img/met_wheat_field_with_cypresses.jpg", "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"}, {"name": "William the Hippopotamus", "note": "A small blue faience hippo from ancient Egypt, about 3,900 years old; the unofficial mascot of the museum.", "kind": "sculpture", "image": "img/met_william_the_hippopotamus.jpg", "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"}, {"name": "The Death of Socrates", "note": "Jacques Louis David, 1787. The philosopher reaches for the cup of hemlock.", "kind": "painting", "image": "img/met_the_death_of_socrates.jpg", "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"}]}, {"code": "GUG", "name": "Solomon R. Guggenheim Museum", "borough": "Manhattan", "station": "lex86", "stopsFromGrandCentral": 5, "treasuresInPlay": 6, "terminus": false, "boardRoute": ["gc", "lex51", "lex59", "lex68", "lex77", "lex86"], "realRoute": "4, 5 or 6 uptown to 86 St, then walk west to Fifth Avenue.", "treasures": [{"name": "Composition 8", "note": "Vasily Kandinsky, 1923. Circles, lines and triangles arranged like music.", "kind": "painting", "image": "img/gug_composition_8.jpg", "credit": "Image: Wikimedia Commons, public domain"}, {"name": "Paris Through the Window", "note": "Marc Chagall, 1913.", "kind": "painting"}, {"name": "Woman with Yellow Hair", "note": "Pablo Picasso, 1931.", "kind": "painting"}, {"name": "Yellow Cow", "note": "Franz Marc, 1911. A leaping cow in colors no cow has ever been.", "kind": "painting", "image": "img/gug_yellow_cow.jpg", "credit": "Image: Wikimedia Commons, public domain"}, {"name": "Before the Mirror", "note": "Édouard Manet, 1876.", "kind": "painting", "image": "img/gug_before_the_mirror.jpg", "credit": "Image: Wikimedia Commons, public domain"}, {"name": "The rotunda", "note": "Frank Lloyd Wright, opened 1959. The spiral ramp is the museum's most famous work of art.", "kind": "building", "image": "img/gug_the_rotunda.jpg", "credit": "Photo: Antony-22, CC BY-SA 4.0, via Wikimedia Commons"}]}, {"code": "MCNY", "name": "Museum of the City of New York", "borough": "Manhattan", "station": "lex103", "stopsFromGrandCentral": 7, "treasuresInPlay": 6, "terminus": false, "boardRoute": ["gc", "lex51", "lex59", "lex68", "lex77", "lex86", "lex96", "lex103"], "realRoute": "6 uptown to 103 St, then walk west to Fifth Avenue.", "treasures": [{"name": "The Stettheimer Dollhouse", "note": "Built by Carrie Stettheimer from 1916 to 1935, with tiny original artworks by her artist friends.", "kind": "object"}, {"name": "Starlight", "note": "A hanging light sculpture of more than 5,000 points of light in the rotunda (Cooper Joseph Studio, 2013).", "kind": "light"}, {"name": "How the Other Half Lives photographs", "note": "Jacob Riis's pictures of tenement life in the 1880s and 1890s.", "kind": "photo", "image": "img/mcny_how_the_other_half_lives_photographs.jpg", "credit": "Image: Wikimedia Commons, public domain"}, {"name": "Changing New York photographs", "note": "Berenice Abbott's record of the city in the 1930s.", "kind": "photo", "image": "img/mcny_changing_new_york_photographs.jpg", "credit": "Photo: Berenice Abbott, Federal Art Project, public domain, via Wikimedia Commons"}, {"name": "Portrait of Elizabeth Schuyler Hamilton", "note": "Ralph Earl, 1787. Painted while the artist was in debtors' prison.", "kind": "painting", "image": "img/mcny_portrait_of_elizabeth_schuyler_hamilton.jpg", "credit": "Image: Wikimedia Commons, public domain"}, {"name": "Timescapes", "note": "A film that tells four centuries of the city's history across three screens.", "kind": "film"}]}, {"code": "MOMA", "name": "The Museum of Modern Art", "borough": "Manhattan", "station": "fifth53", "stopsFromGrandCentral": 2, "treasuresInPlay": 6, "terminus": false, "boardRoute": ["gc", "lex51", "fifth53"], "realRoute": "6 uptown to 51 St, change to the E or M, one stop to 5 Av 53 St.", "treasures": [{"name": "The Starry Night", "note": "Vincent van Gogh, 1889.", "kind": "painting", "image": "img/moma_the_starry_night.jpg", "credit": "Image: Wikimedia Commons, public domain"}, {"name": "Les Demoiselles d'Avignon", "note": "Pablo Picasso, 1907. The painting that opened the door to Cubism.", "kind": "painting"}, {"name": "The Persistence of Memory", "note": "Salvador Dalí, 1931. The melting clocks; smaller than most people expect.", "kind": "painting"}, {"name": "Campbell's Soup Cans", "note": "Andy Warhol, 1962. Thirty two canvases, one for each flavor.", "kind": "painting"}, {"name": "Water Lilies", "note": "Claude Monet, 1914 to 1926. A triptych that fills a whole wall.", "kind": "painting", "image": "img/moma_water_lilies.jpg", "credit": "Image: Wikimedia Commons, public domain"}, {"name": "Self Portrait with Cropped Hair", "note": "Frida Kahlo, 1940.", "kind": "painting"}]}, {"code": "INT", "name": "Intrepid Museum", "borough": "Manhattan", "station": "hy", "stopsFromGrandCentral": 2, "treasuresInPlay": 6, "terminus": true, "boardRoute": ["gc", "tsq", "hy"], "realRoute": "7 to 34 St Hudson Yards, then walk north along the Hudson to Pier 86.", "treasures": [{"name": "Space Shuttle Enterprise", "note": "The prototype orbiter that proved a shuttle could glide home.", "kind": "spacecraft", "image": "img/int_space_shuttle_enterprise.jpg", "credit": "Photo: Ddcarnage, CC BY-SA 4.0, via Wikimedia Commons"}, {"name": "Concorde", "note": "The British Airways jet that crossed the Atlantic in under three hours.", "kind": "aircraft", "image": "img/int_concorde.jpg", "credit": "Photo: Velkiira, CC BY-SA 2.0, via Wikimedia Commons"}, {"name": "Submarine Growler", "note": "A Cold War guided missile submarine you can walk through.", "kind": "ship", "image": "img/int_submarine_growler.jpg", "credit": "Photo: Jakub Hałun, CC BY 4.0, via Wikimedia Commons"}, {"name": "Blackbird spy plane", "note": "A Lockheed reconnaissance jet built to fly at three times the speed of sound.", "kind": "aircraft", "image": "img/int_blackbird_spy_plane.jpg", "credit": "Photo: Jakub Hałun, CC BY 4.0, via Wikimedia Commons"}, {"name": "The flight deck of Intrepid", "note": "The aircraft carrier itself, launched in 1943; it later recovered returning astronauts.", "kind": "ship", "image": "img/int_the_flight_deck_of_intrepid.jpg", "credit": "Photo: Balon Greyjoy, CC0, via Wikimedia Commons"}, {"name": "Avenger torpedo bomber", "note": "The kind of plane that flew from this deck in the Second World War.", "kind": "aircraft", "image": "img/int_avenger_torpedo_bomber.jpg", "credit": "Photo: Implacable18, CC BY-SA 4.0, via Wikimedia Commons"}]}, {"code": "NYH", "name": "The New York Historical", "borough": "Manhattan", "station": "a72", "stopsFromGrandCentral": 3, "treasuresInPlay": 6, "terminus": false, "boardRoute": ["gc", "tsq", "cc", "a72"], "realRoute": "Shuttle or 7 to Times Sq, then the C uptown to 72 St and a short walk north.", "treasures": [{"name": "The Course of Empire", "note": "Thomas Cole, 1833 to 1836. Five paintings following one landscape from wilderness to ruin.", "kind": "painting", "image": "img/nyh_the_course_of_empire.jpg", "credit": "Image: Wikimedia Commons, public domain"}, {"name": "The Birds of America watercolors", "note": "John James Audubon's original life size paintings.", "kind": "painting", "image": "img/nyh_the_birds_of_america_watercolors.jpg", "credit": "Image: Wikimedia Commons, public domain"}, {"name": "The Dragonfly Lamp", "note": "Tiffany Studios, designed by Clara Driscoll; part of a gallery of 100 glowing lamps.", "kind": "light"}, {"name": "Le Tricorne", "note": "A stage curtain painted by Pablo Picasso in 1919, about 20 feet tall.", "kind": "textile"}, {"name": "George Washington's inaugural armchair", "note": "The chair he used at Federal Hall in 1789.", "kind": "furniture", "image": "img/nyh_george_washington_s_inaugural_armchair.jpg", "credit": "Photo: Wikipedia Loves Art participant The_Grotto, CC BY-SA 2.5, via Wikimedia Commons"}, {"name": "The Lincoln and Douglass bronzes", "note": "Life size statues of Abraham Lincoln and Frederick Douglass that greet visitors at the two entrances.", "kind": "sculpture"}]}, {"code": "NAT", "name": "American Museum of Natural History", "borough": "Manhattan", "station": "a81", "stopsFromGrandCentral": 4, "treasuresInPlay": 6, "terminus": false, "boardRoute": ["gc", "tsq", "cc", "a72", "a81"], "realRoute": "Shuttle or 7 to Times Sq, then the C uptown to 81 St.", "treasures": [{"name": "The Blue Whale", "note": "A 94 foot model suspended over the Hall of Ocean Life.", "kind": "animal"}, {"name": "Tyrannosaurus rex", "note": "One of the most famous dinosaur skeletons in the world.", "kind": "fossil", "image": "img/nat_tyrannosaurus_rex.jpg", "credit": "Photo: InSapphoWeTrust, CC BY-SA 2.0, via Wikimedia Commons"}, {"name": "The Titanosaur", "note": "A 122 foot cast so long that its head pokes out of the gallery door.", "kind": "fossil", "image": "img/nat_the_titanosaur.jpg", "credit": "Photo: D. Benjamin Miller, CC0, via Wikimedia Commons"}, {"name": "The Star of India", "note": "A 563 carat star sapphire, about two billion years old.", "kind": "gem", "image": "img/nat_the_star_of_india.jpg", "credit": "Photo: Vicpeters, CC BY 4.0, via Wikimedia Commons"}, {"name": "Ahnighito", "note": "A 34 ton piece of the Cape York meteorite; the floor supports go down to bedrock.", "kind": "gem", "image": "img/nat_ahnighito.jpg", "credit": "Photo: Mike Cassano, CC BY 2.0, via Wikimedia Commons"}, {"name": "The African elephants", "note": "A herd of eight in the middle of the Akeley Hall of African Mammals.", "kind": "animal", "image": "img/nat_the_african_elephants.jpg", "credit": "Photo: Evolutionnumber9, CC BY-SA 4.0, via Wikimedia Commons"}]}, {"code": "CLO", "name": "The Met Cloisters", "borough": "Manhattan", "station": "a190", "stopsFromGrandCentral": 10, "treasuresInPlay": 6, "terminus": true, "boardRoute": ["gc", "tsq", "cc", "a72", "a81", "a96", "a110", "a125", "a145", "a168", "a190"], "realRoute": "Shuttle or 7 to Times Sq, then the A uptown to 190 St.", "treasures": [{"name": "The Unicorn Rests in a Garden", "note": "The best known of the Unicorn Tapestries, woven around 1500.", "kind": "textile", "image": "img/clo_the_unicorn_rests_in_a_garden.jpg", "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"}, {"name": "The Mérode Altarpiece", "note": "Workshop of Robert Campin, about 1427 to 1432. An Annunciation set in a Flemish living room.", "kind": "painting", "image": "img/clo_the_merode_altarpiece.jpg", "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"}, {"name": "The Cuxa Cloister", "note": "Pink marble arcades from a twelfth century monastery in the Pyrenees.", "kind": "building", "image": "img/clo_the_cuxa_cloister.jpg", "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"}, {"name": "The Fuentidueña Apse", "note": "The end of a twelfth century Spanish church, moved here block by block.", "kind": "building", "image": "img/clo_the_fuentiduena_apse.jpg", "credit": "Photo: Ron Sterling, CC BY-SA 4.0, via Wikimedia Commons"}, {"name": "The Cloisters Cross", "note": "A walrus ivory cross carved with nearly a hundred tiny figures.", "kind": "sculpture", "image": "img/clo_the_cloisters_cross.jpg", "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"}, {"name": "Tomb effigy of Jean d'Alluye", "note": "A stone knight from about 1248, asleep with his sword and shield.", "kind": "sculpture", "image": "img/clo_tomb_effigy_of_jean_d_alluye.jpg", "credit": "Image: The Metropolitan Museum of Art, Open Access (public domain)"}]}, {"code": "WHI", "name": "Whitney Museum of American Art", "borough": "Manhattan", "station": "e14", "stopsFromGrandCentral": 4, "treasuresInPlay": 6, "terminus": false, "boardRoute": ["gc", "bryant", "herald", "six14", "e14"], "realRoute": "4, 5 or 6 downtown to 14 St Union Sq, then the L to 8 Av.", "treasures": [{"name": "Early Sunday Morning", "note": "Edward Hopper, 1930.", "kind": "painting"}, {"name": "Calder's Circus", "note": "Alexander Calder, 1926 to 1931. A miniature circus of wire, cork and cloth that he performed himself.", "kind": "sculpture"}, {"name": "Three Flags", "note": "Jasper Johns, 1958.", "kind": "painting"}, {"name": "Dempsey and Firpo", "note": "George Bellows, 1924. A boxer knocked clean out of the ring.", "kind": "painting", "image": "img/whi_dempsey_and_firpo.jpg", "credit": "Image: Wikimedia Commons, public domain"}, {"name": "Music, Pink and Blue No. 2", "note": "Georgia O'Keeffe, 1918.", "kind": "painting"}, {"name": "A Woman in the Sun", "note": "Edward Hopper, 1961.", "kind": "painting"}]}, {"code": "TEN", "name": "Tenement Museum", "borough": "Manhattan", "station": "delancey", "stopsFromGrandCentral": 5, "treasuresInPlay": 6, "terminus": true, "boardRoute": ["gc", "bryant", "herald", "usq", "bleecker", "delancey"], "realRoute": "6 downtown to Bleecker St, then the F downtown to Delancey St.", "treasures": [{"name": "Schneider's Lager Beer Saloon", "note": "A German saloon of the 1870s, recreated in the basement of 97 Orchard Street.", "kind": "room", "image": "img/ten_schneider_s_lager_beer_saloon.jpg", "credit": "Photo: Bmzuckerman, CC BY 4.0, via Wikimedia Commons"}, {"name": "The Levine garment workshop", "note": "A family home that doubled as a dress factory in the 1890s.", "kind": "room"}, {"name": "The Rogarshevsky apartment", "note": "A Sabbath table set for a Lithuanian Jewish family in the 1910s.", "kind": "room", "image": "img/ten_the_rogarshevsky_apartment.jpg", "credit": "Photo: Carol M. Highsmith, Library of Congress, public domain"}, {"name": "The Baldizzi apartment", "note": "An Italian family's home during the Great Depression.", "kind": "room"}, {"name": "The Moore apartment", "note": "The home of an Irish family in 1869.", "kind": "room"}, {"name": "The Saez Velez apartment", "note": "The home of a Puerto Rican family in the 1960s, at 103 Orchard Street.", "kind": "room"}]}, {"code": "SEA", "name": "South Street Seaport Museum", "borough": "Manhattan", "station": "fulton", "stopsFromGrandCentral": 6, "treasuresInPlay": 6, "terminus": false, "boardRoute": ["gc", "bryant", "herald", "six14", "w4", "canal_w", "fulton"], "realRoute": "4 or 5 downtown to Fulton St, then walk east to the river.", "treasures": [{"name": "Wavertree", "note": "An iron hulled sailing ship built in 1885.", "kind": "ship", "image": "img/sea_wavertree.jpg", "credit": "Photo: Jim.henderson, CC0, via Wikimedia Commons"}, {"name": "Lightship Ambrose", "note": "A floating lighthouse from 1908 that guided ships into New York Harbor.", "kind": "ship", "image": "img/sea_lightship_ambrose.jpg", "credit": "Photo: NYC-Man2026, CC BY 4.0, via Wikimedia Commons"}, {"name": "Schooner Pioneer", "note": "Built in 1885 and still sailing the harbor.", "kind": "ship", "image": "img/sea_schooner_pioneer.jpg", "credit": "Photo: Joe Mabel, CC BY-SA 3.0, via Wikimedia Commons"}, {"name": "Tugboat W.O. Decker", "note": "A wooden tug from 1930.", "kind": "ship", "image": "img/sea_tugboat_w_o_decker.jpg", "credit": "Photo: Joe Schneid, CC BY 3.0, via Wikimedia Commons"}, {"name": "Bowne & Co.", "note": "A working letterpress print shop under a name that dates to 1775.", "kind": "document", "image": "img/sea_bowne_co.jpg", "credit": "Photo: Nol-ellis, CC BY-SA 4.0, via Wikimedia Commons"}, {"name": "Schermerhorn Row", "note": "The museum's galleries fill a block of counting houses built from 1810 to 1812.", "kind": "building", "image": "img/sea_schermerhorn_row.jpg", "credit": "Photo: Jim.henderson, public domain, via Wikimedia Commons"}]}, {"code": "TRA", "name": "New York Transit Museum", "borough": "Brooklyn", "station": "boro", "stopsFromGrandCentral": 8, "treasuresInPlay": 6, "terminus": false, "boardRoute": ["gc", "bryant", "herald", "six14", "w4", "canal_w", "fulton", "bowling", "boro"], "realRoute": "4 or 5 downtown to Borough Hall.", "treasures": [{"name": "The Court Street station", "note": "The museum is inside a real subway station that opened in 1936.", "kind": "building", "image": "img/tra_the_court_street_station.jpg", "credit": "Photo: Marcin Wichary, CC BY 2.0, via Wikimedia Commons"}, {"name": "The wooden elevated cars", "note": "Brooklyn Union cars from the first years of the 1900s.", "kind": "train", "image": "img/tra_the_wooden_elevated_cars.jpg", "credit": "Photo: King of Hearts, CC BY-SA 4.0, via Wikimedia Commons"}, {"name": "City Car Number 100", "note": "The first car of the city owned Independent subway, from the early 1930s.", "kind": "train", "image": "img/tra_city_car_number_100.jpg", "credit": "Photo: EmperorOfNYC, CC BY 4.0, via Wikimedia Commons"}, {"name": "The Money Train", "note": "An armored car that collected fares from stations at night.", "kind": "train", "image": "img/tra_the_money_train.jpg", "credit": "Photo: Annie Mole, CC BY 2.0, via Wikimedia Commons"}, {"name": "The turnstile collection", "note": "From wooden paddles to token slots to card readers.", "kind": "object", "image": "img/tra_the_turnstile_collection.jpg", "credit": "Photo: Nick-D, CC BY-SA 3.0, via Wikimedia Commons"}, {"name": "The fare tokens", "note": "Every design of subway token from 1953 to 2003.", "kind": "object", "image": "img/tra_the_fare_tokens.jpg", "credit": "Photo: Ɱ, CC BY-SA 3.0, via Wikimedia Commons"}]}, {"code": "BKM", "name": "Brooklyn Museum", "borough": "Brooklyn", "station": "epkwy", "stopsFromGrandCentral": 11, "treasuresInPlay": 6, "terminus": true, "boardRoute": ["gc", "bryant", "herald", "six14", "w4", "canal_w", "fulton", "bowling", "boro", "atlantic", "gap", "epkwy"], "realRoute": "4 or 5 downtown to Borough Hall or Atlantic Av, then the 2 or 3 to Eastern Parkway Brooklyn Museum.", "treasures": [{"name": "The Dinner Party", "note": "Judy Chicago, 1974 to 1979. A triangular table set for 39 women from history.", "kind": "object"}, {"name": "Bird Lady", "note": "An Egyptian figure with raised arms, about 5,500 years old.", "kind": "sculpture", "image": "img/bkm_bird_lady.jpg", "credit": "Photo: Heidi Kontkanen, CC BY-SA 4.0, via Wikimedia Commons"}, {"name": "A Storm in the Rocky Mountains, Mt. Rosalie", "note": "Albert Bierstadt, 1866. Nearly twelve feet wide.", "kind": "painting", "image": "img/bkm_a_storm_in_the_rocky_mountains_mt_rosalie.jpg", "credit": "Image: Wikimedia Commons, public domain"}, {"name": "Napoleon Leading the Army over the Alps", "note": "Kehinde Wiley, 2005.", "kind": "painting"}, {"name": "Brooklyn Bridge", "note": "Georgia O'Keeffe, 1949.", "kind": "painting"}, {"name": "George Washington", "note": "Gilbert Stuart, 1796. A full length portrait of the first president.", "kind": "painting", "image": "img/bkm_george_washington.jpg", "credit": "Image: Wikimedia Commons, public domain"}]}, {"code": "PS1", "name": "MoMA PS1", "borough": "Queens", "station": "courtsq", "stopsFromGrandCentral": 2, "treasuresInPlay": 6, "terminus": false, "boardRoute": ["gc", "lex51", "courtsq"], "realRoute": "7 toward Queens to Court Sq.", "treasures": [{"name": "Meeting", "note": "James Turrell. A room with a square opening in the ceiling for watching the sky change.", "kind": "light"}, {"name": "Selbstlos im Lavabad", "note": "Pipilotti Rist, 1994. A tiny video hidden in a hole in the floor.", "kind": "film"}, {"name": "The Hole at P.S.1", "note": "Alan Saret, 1976. A cut through the brick wall that lets in a shaft of daylight.", "kind": "building"}, {"name": "Stair Procession", "note": "William Kentridge, 2000. Figures marching up a stairwell.", "kind": "sculpture"}, {"name": "Central Governor", "note": "Saul Melman, 2010. The old school boiler covered in gold leaf.", "kind": "object"}, {"name": "The schoolhouse", "note": "The building itself: a red brick public school from the 1890s, turned into an art space in 1976.", "kind": "building", "image": "img/ps1_the_schoolhouse.jpg", "credit": "Photo: Jim.henderson, public domain, via Wikimedia Commons"}]}, {"code": "MMI", "name": "Museum of the Moving Image", "borough": "Queens", "station": "a36", "stopsFromGrandCentral": 4, "treasuresInPlay": 6, "terminus": true, "boardRoute": ["gc", "lex51", "courtsq", "qbp", "a36"], "realRoute": "7 to Queensboro Plaza, then the N or W to 36 Av.", "treasures": [{"name": "Kermit the Frog", "note": "One of the original puppets, in the Jim Henson Exhibition.", "kind": "puppet"}, {"name": "Big Bird", "note": "The full size costume, also in the Jim Henson Exhibition.", "kind": "puppet"}, {"name": "Tut's Fever Movie Palace", "note": "A hand painted miniature cinema by Red Grooms and Lysiane Luong.", "kind": "building"}, {"name": "Feral Fount", "note": "Gregory Barsamian's spinning sculpture that turns into animation under a strobe light.", "kind": "sculpture"}, {"name": "The Exorcist dummy", "note": "The mechanical figure with the head that turns all the way round.", "kind": "puppet"}, {"name": "The video arcade", "note": "Classic arcade cabinets that visitors can still play.", "kind": "film"}]}, {"code": "ARM", "name": "Louis Armstrong House Museum", "borough": "Queens", "station": "corona", "stopsFromGrandCentral": 7, "treasuresInPlay": 6, "terminus": false, "boardRoute": ["gc", "lex51", "courtsq", "qbp", "woodside", "jackson", "junction", "corona"], "realRoute": "7 toward Queens to 103 St Corona Plaza.", "treasures": [{"name": "Armstrong's trumpet", "note": "A gold plated Selmer horn.", "kind": "instrument", "image": "img/arm_armstrong_s_trumpet.jpg", "credit": "Photo: Joe Mabel, CC BY-SA 3.0, via Wikimedia Commons"}, {"name": "The turquoise kitchen", "note": "Custom blue lacquer cabinets, kept just as Louis and Lucille left them.", "kind": "room"}, {"name": "The mirrored bathroom", "note": "Floor to ceiling mirrors and gold fixtures.", "kind": "room"}, {"name": "The collaged tape boxes", "note": "Hundreds of reel to reel boxes that Armstrong decorated by hand.", "kind": "object"}, {"name": "The den", "note": "Where he recorded himself talking, laughing and practicing.", "kind": "room"}, {"name": "The Japanese inspired garden", "note": "Lucille's garden next door, with a small bar and a fish pond.", "kind": "garden", "image": "img/arm_the_japanese_inspired_garden.jpg", "credit": "Photo: Joe Mabel, CC BY-SA 3.0, via Wikimedia Commons"}]}, {"code": "QNS", "name": "Queens Museum", "borough": "Queens", "station": "willets", "stopsFromGrandCentral": 9, "treasuresInPlay": 6, "terminus": true, "boardRoute": ["gc", "lex51", "courtsq", "qbp", "woodside", "jackson", "junction", "corona", "s111", "willets"], "realRoute": "7 toward Queens to Mets Willets Point.", "treasures": [{"name": "The Panorama of the City of New York", "note": "A model of all five boroughs with about 895,000 buildings, made for the 1964 World's Fair.", "kind": "building"}, {"name": "The Tiffany lamps", "note": "From the Neustadt Collection of Tiffany Glass.", "kind": "light", "image": "img/qns_the_tiffany_lamps.jpg", "credit": "Photo: Joan Mulry, CC BY-SA 4.0, via Wikimedia Commons"}, {"name": "The Watershed relief map", "note": "A giant model of the city's water supply, made in the 1930s.", "kind": "map"}, {"name": "The World's Fair collection", "note": "Souvenirs from the 1939 and 1964 fairs held in this park.", "kind": "object"}, {"name": "The Unisphere", "note": "The 140 foot steel globe just outside the front door.", "kind": "map"}, {"name": "The New York City Building", "note": "The museum's home, built for the 1939 World's Fair; the United Nations General Assembly met here from 1946 to 1950.", "kind": "building", "image": "img/qns_the_new_york_city_building.jpg", "credit": "Photo: Leo Chiou, CC BY-SA 4.0, via Wikimedia Commons"}]}, {"code": "SMH", "name": "Studio Museum in Harlem", "borough": "Manhattan", "station": "a125", "stopsFromGrandCentral": 7, "treasuresInPlay": 6, "terminus": false, "boardRoute": ["gc", "tsq", "cc", "a72", "a81", "a96", "a110", "a125"], "realRoute": "Shuttle or 7 to Times Sq, then the 2 or 3 uptown to 125 St.", "treasures": [{"name": "Untitled (flag)", "note": "David Hammons, 2004. A red, black and green American flag that flies on the front of the building.", "kind": "textile"}, {"name": "Give Us a Poem", "note": "Glenn Ligon, 2007. A neon sign in the lobby that flashes a two word poem improvised by Muhammad Ali.", "kind": "light"}, {"name": "The Joyful Mysteries", "note": "Houston E. Conwill, 1984. Seven bronze time capsules, due to be opened in September 2034.", "kind": "sculpture"}, {"name": "The terrace sound sculpture", "note": "Camille Norment. Brass tubing that carries a chorus of voices up the stairs to the roof.", "kind": "sculpture"}, {"name": "yes we're open and yes we're black owned", "note": "Lauren Halsey, 2021. Shown in the opening collection display, which rotates.", "kind": "sculpture"}, {"name": "Art Is . . .", "note": "Lorraine O'Grady, 1983. Photographs of Harlem paradegoers posing inside gold picture frames.", "kind": "photo"}]}, {"code": "BXM", "name": "The Bronx Museum of the Arts", "borough": "Bronx", "station": "yankee", "stopsFromGrandCentral": 9, "treasuresInPlay": 6, "terminus": false, "boardRoute": ["gc", "tsq", "cc", "a72", "a81", "a96", "a110", "a125", "a145", "yankee"], "realRoute": "4 uptown to 161 St Yankee Stadium, then walk north on the Grand Concourse.", "treasures": [{"name": "Taino Invasion from Outer Space", "note": "Martin Wong, 1993.", "kind": "painting"}, {"name": "LEE", "note": "Henry Chalfant, 1979. One of his photographs of whole subway cars covered in graffiti.", "kind": "photo"}, {"name": "Rush Hour, Brooklyn, New York", "note": "Jamel Shabazz, 1980. Street photography from the early days of hip hop style.", "kind": "photo"}, {"name": "The Hip Hop Project", "note": "Nikki S. Lee, 2001. The artist photographs herself as a member of the scene.", "kind": "photo"}, {"name": "Moon Meditations for Martin I", "note": "Abigail DeVille, 2018.", "kind": "painting"}, {"name": "Garage, Bronx Golf Center", "note": "Valeri Larko, 2017. A painter who sets up her easel in the industrial corners of the Bronx.", "kind": "painting"}]}, {"code": "SIM", "name": "Staten Island Museum", "borough": "Staten Island", "station": "snug", "stopsFromGrandCentral": 9, "treasuresInPlay": 6, "terminus": true, "boardRoute": ["gc", "bryant", "herald", "six14", "w4", "canal_w", "fulton", "bowling", "stgeorge", "snug"], "realRoute": "4 or 5 downtown to Bowling Green, the Staten Island Ferry to St George, then the S40 bus to Snug Harbor.", "treasures": [{"name": "Hollick the Mastodon", "note": "A full size replica that bursts through the wall of a painted forest.", "kind": "fossil"}, {"name": "The mastodon tooth", "note": "A giant molar found on Staten Island itself.", "kind": "fossil"}, {"name": "The Staten Island Ferry", "note": "Griselda Healy, 1997. An oil painting of the boat that brought you here.", "kind": "painting"}, {"name": "Opening the Treasure Box", "note": "Objects from five continents; the oldest is about 4,000 years old.", "kind": "object"}, {"name": "Building A", "note": "The museum's home, built in 1879 as part of a retirement village for sailors.", "kind": "building", "image": "img/sim_building_a.jpg", "credit": "Photo: LJR Photography, CC BY-SA 4.0, via Wikimedia Commons"}, {"name": "Girl with Flowers", "note": "An oil painting by Raphael Soyer.", "kind": "painting"}]}], "museumDistances": {"FRK": {"FRK": 0, "MET": 1, "GUG": 2, "MCNY": 4, "MOMA": 3, "INT": 5, "NYH": 6, "NAT": 7, "CLO": 10, "WHI": 7, "TEN": 8, "SEA": 9, "TRA": 11, "BKM": 14, "PS1": 3, "MMI": 3, "ARM": 6, "QNS": 8, "SMH": 9, "BXM": 7, "SIM": 12}, "MET": {"FRK": 1, "MET": 0, "GUG": 1, "MCNY": 3, "MOMA": 4, "INT": 6, "NYH": 7, "NAT": 8, "CLO": 9, "WHI": 8, "TEN": 9, "SEA": 10, "TRA": 12, "BKM": 15, "PS1": 4, "MMI": 4, "ARM": 7, "QNS": 9, "SMH": 8, "BXM": 6, "SIM": 13}, "GUG": {"FRK": 2, "MET": 1, "GUG": 0, "MCNY": 2, "MOMA": 5, "INT": 7, "NYH": 8, "NAT": 9, "CLO": 8, "WHI": 9, "TEN": 10, "SEA": 11, "TRA": 13, "BKM": 16, "PS1": 5, "MMI": 5, "ARM": 8, "QNS": 10, "SMH": 7, "BXM": 5, "SIM": 14}, "MCNY": {"FRK": 4, "MET": 3, "GUG": 2, "MCNY": 0, "MOMA": 7, "INT": 9, "NYH": 9, "NAT": 8, "CLO": 6, "WHI": 11, "TEN": 12, "SEA": 13, "TRA": 15, "BKM": 18, "PS1": 7, "MMI": 7, "ARM": 10, "QNS": 12, "SMH": 5, "BXM": 3, "SIM": 16}, "MOMA": {"FRK": 3, "MET": 4, "GUG": 5, "MCNY": 7, "MOMA": 0, "INT": 3, "NYH": 3, "NAT": 4, "CLO": 10, "WHI": 5, "TEN": 6, "SEA": 7, "TRA": 9, "BKM": 12, "PS1": 2, "MMI": 4, "ARM": 7, "QNS": 9, "SMH": 7, "BXM": 9, "SIM": 10}, "INT": {"FRK": 5, "MET": 6, "GUG": 7, "MCNY": 9, "MOMA": 3, "INT": 0, "NYH": 3, "NAT": 4, "CLO": 10, "WHI": 4, "TEN": 5, "SEA": 6, "TRA": 8, "BKM": 11, "PS1": 4, "MMI": 6, "ARM": 9, "QNS": 11, "SMH": 7, "BXM": 9, "SIM": 9}, "NYH": {"FRK": 6, "MET": 7, "GUG": 8, "MCNY": 9, "MOMA": 3, "INT": 3, "NYH": 0, "NAT": 1, "CLO": 7, "WHI": 5, "TEN": 6, "SEA": 7, "TRA": 9, "BKM": 12, "PS1": 5, "MMI": 7, "ARM": 10, "QNS": 12, "SMH": 4, "BXM": 6, "SIM": 10}, "NAT": {"FRK": 7, "MET": 8, "GUG": 9, "MCNY": 8, "MOMA": 4, "INT": 4, "NYH": 1, "NAT": 0, "CLO": 6, "WHI": 6, "TEN": 7, "SEA": 8, "TRA": 10, "BKM": 13, "PS1": 6, "MMI": 8, "ARM": 11, "QNS": 13, "SMH": 3, "BXM": 5, "SIM": 11}, "CLO": {"FRK": 10, "MET": 9, "GUG": 8, "MCNY": 6, "MOMA": 10, "INT": 10, "NYH": 7, "NAT": 6, "CLO": 0, "WHI": 12, "TEN": 13, "SEA": 14, "TRA": 16, "BKM": 19, "PS1": 12, "MMI": 13, "ARM": 16, "QNS": 18, "SMH": 3, "BXM": 3, "SIM": 17}, "WHI": {"FRK": 7, "MET": 8, "GUG": 9, "MCNY": 11, "MOMA": 5, "INT": 4, "NYH": 5, "NAT": 6, "CLO": 12, "WHI": 0, "TEN": 3, "SEA": 3, "TRA": 5, "BKM": 8, "PS1": 6, "MMI": 8, "ARM": 11, "QNS": 13, "SMH": 9, "BXM": 11, "SIM": 6}, "TEN": {"FRK": 8, "MET": 9, "GUG": 10, "MCNY": 12, "MOMA": 6, "INT": 5, "NYH": 6, "NAT": 7, "CLO": 13, "WHI": 3, "TEN": 0, "SEA": 4, "TRA": 6, "BKM": 9, "PS1": 7, "MMI": 9, "ARM": 12, "QNS": 14, "SMH": 10, "BXM": 12, "SIM": 7}, "SEA": {"FRK": 9, "MET": 10, "GUG": 11, "MCNY": 13, "MOMA": 7, "INT": 6, "NYH": 7, "NAT": 8, "CLO": 14, "WHI": 3, "TEN": 4, "SEA": 0, "TRA": 2, "BKM": 5, "PS1": 8, "MMI": 10, "ARM": 13, "QNS": 15, "SMH": 11, "BXM": 13, "SIM": 3}, "TRA": {"FRK": 11, "MET": 12, "GUG": 13, "MCNY": 15, "MOMA": 9, "INT": 8, "NYH": 9, "NAT": 10, "CLO": 16, "WHI": 5, "TEN": 6, "SEA": 2, "TRA": 0, "BKM": 3, "PS1": 10, "MMI": 12, "ARM": 15, "QNS": 17, "SMH": 13, "BXM": 15, "SIM": 3}, "BKM": {"FRK": 14, "MET": 15, "GUG": 16, "MCNY": 18, "MOMA": 12, "INT": 11, "NYH": 12, "NAT": 13, "CLO": 19, "WHI": 8, "TEN": 9, "SEA": 5, "TRA": 3, "BKM": 0, "PS1": 13, "MMI": 15, "ARM": 18, "QNS": 20, "SMH": 16, "BXM": 18, "SIM": 6}, "PS1": {"FRK": 3, "MET": 4, "GUG": 5, "MCNY": 7, "MOMA": 2, "INT": 4, "NYH": 5, "NAT": 6, "CLO": 12, "WHI": 6, "TEN": 7, "SEA": 8, "TRA": 10, "BKM": 13, "PS1": 0, "MMI": 2, "ARM": 5, "QNS": 7, "SMH": 9, "BXM": 10, "SIM": 11}, "MMI": {"FRK": 3, "MET": 4, "GUG": 5, "MCNY": 7, "MOMA": 4, "INT": 6, "NYH": 7, "NAT": 8, "CLO": 13, "WHI": 8, "TEN": 9, "SEA": 10, "TRA": 12, "BKM": 15, "PS1": 2, "MMI": 0, "ARM": 5, "QNS": 7, "SMH": 11, "BXM": 10, "SIM": 13}, "ARM": {"FRK": 6, "MET": 7, "GUG": 8, "MCNY": 10, "MOMA": 7, "INT": 9, "NYH": 10, "NAT": 11, "CLO": 16, "WHI": 11, "TEN": 12, "SEA": 13, "TRA": 15, "BKM": 18, "PS1": 5, "MMI": 5, "ARM": 0, "QNS": 2, "SMH": 14, "BXM": 13, "SIM": 16}, "QNS": {"FRK": 8, "MET": 9, "GUG": 10, "MCNY": 12, "MOMA": 9, "INT": 11, "NYH": 12, "NAT": 13, "CLO": 18, "WHI": 13, "TEN": 14, "SEA": 15, "TRA": 17, "BKM": 20, "PS1": 7, "MMI": 7, "ARM": 2, "QNS": 0, "SMH": 16, "BXM": 15, "SIM": 18}, "SMH": {"FRK": 9, "MET": 8, "GUG": 7, "MCNY": 5, "MOMA": 7, "INT": 7, "NYH": 4, "NAT": 3, "CLO": 3, "WHI": 9, "TEN": 10, "SEA": 11, "TRA": 13, "BKM": 16, "PS1": 9, "MMI": 11, "ARM": 14, "QNS": 16, "SMH": 0, "BXM": 2, "SIM": 14}, "BXM": {"FRK": 7, "MET": 6, "GUG": 5, "MCNY": 3, "MOMA": 9, "INT": 9, "NYH": 6, "NAT": 5, "CLO": 3, "WHI": 11, "TEN": 12, "SEA": 13, "TRA": 15, "BKM": 18, "PS1": 10, "MMI": 10, "ARM": 13, "QNS": 15, "SMH": 2, "BXM": 0, "SIM": 16}, "SIM": {"FRK": 12, "MET": 13, "GUG": 14, "MCNY": 16, "MOMA": 10, "INT": 9, "NYH": 10, "NAT": 11, "CLO": 17, "WHI": 6, "TEN": 7, "SEA": 3, "TRA": 3, "BKM": 6, "PS1": 11, "MMI": 13, "ARM": 16, "QNS": 18, "SMH": 14, "BXM": 16, "SIM": 0}}};</script>
+<script>
+/* Museum game engine: pure rules logic, no DOM.
+ * Browser: window.Engine. Node: module.exports. See CONTRACT.md. */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module !== "undefined" && module.exports) { module.exports = api; }
+  if (root) { root.Engine = api; }
+})(typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : null), function () {
+  "use strict";
+
+  var DEFAULT_COLORS = ["#EE352E", "#0039A6", "#00933C", "#FF6319", "#B933AD", "#996633"];
+
+  function fail(message) { throw new Error("Engine: " + message); }
+
+  // { stationId: [stationId...] } undirected, from adjacent stops on every line.
+  // Order is deterministic: lines in data order, each line walked start to end.
+  function neighbours(data) {
+    var map = {}, seen = {};
+    var i, j;
+    for (i = 0; i < data.stations.length; i++) {
+      map[data.stations[i].id] = [];
+      seen[data.stations[i].id] = {};
+    }
+    function link(a, b) {
+      if (!map[a]) { map[a] = []; seen[a] = {}; }
+      if (a === b || seen[a][b]) { return; }
+      seen[a][b] = true;
+      map[a].push(b);
+    }
+    for (i = 0; i < data.lines.length; i++) {
+      var stops = data.lines[i].stops;
+      for (j = 0; j + 1 < stops.length; j++) {
+        link(stops[j], stops[j + 1]);
+        link(stops[j + 1], stops[j]);
+      }
+    }
+    return map;
+  }
+
+  // Cached lookups per data object (kept off the state so state stays plain JSON).
+  var cacheData = null, cacheValue = null;
+  function lookups(data) {
+    if (cacheData === data) { return cacheValue; }
+    var museumAt = {}, museumByCode = {}, i;
+    for (i = 0; i < data.museums.length; i++) {
+      museumAt[data.museums[i].station] = data.museums[i].code;
+      museumByCode[data.museums[i].code] = data.museums[i];
+    }
+    cacheData = data;
+    cacheValue = { nb: neighbours(data), museumAt: museumAt, museumByCode: museumByCode };
+    return cacheValue;
+  }
+
+  function rollDie(state) {
+    var r = state.rng();
+    var v = 1 + Math.floor(r * 6);
+    if (!(v >= 1)) { v = 1; }
+    if (v > 6) { v = 6; }
+    return v;
+  }
+
+  function pickIndex(state, n) {
+    var k = Math.floor(state.rng() * n);
+    if (!(k >= 0)) { k = 0; }
+    if (k >= n) { k = n - 1; }
+    return k;
+  }
+
+  function stockedMuseumAt(state, station) {
+    var code = lookups(state.data).museumAt[station];
+    if (code && state.stock[code] && state.stock[code].length > 0) { return code; }
+    return null;
+  }
+
+  function totalStock(state) {
+    var n = 0, code;
+    for (code in state.stock) {
+      if (Object.prototype.hasOwnProperty.call(state.stock, code)) { n += state.stock[code].length; }
+    }
+    return n;
+  }
+
+  // Every simple path of exactly `roll` edges from `start`; a path that reaches a
+  // dead end (exactly one neighbour) earlier stops there. Deduplicated by end
+  // station, keeping the shortest path (first found on a tie).
+  // A move must take a shortest route to wherever it ends: the player lands on a
+  // station exactly `roll` stops away, or on a dead end station that is closer than
+  // the roll (the line ran out). Looping round to reach a nearer station is not allowed.
+  function destinationsFrom(data, start, roll) {
+    var L = lookups(data);
+    var nb = L.nb;
+    var found = [];
+    if (!(roll >= 1)) { return found; }
+    var dist = {}, prev = {}, order = [start], i, j;
+    dist[start] = 0;
+    for (i = 0; i < order.length; i++) {
+      var at = order[i];
+      if (dist[at] >= roll) { continue; }
+      var list = nb[at] || [];
+      for (j = 0; j < list.length; j++) {
+        var next = list[j];
+        if (dist[next] === undefined) { dist[next] = dist[at] + 1; prev[next] = at; order.push(next); }
+      }
+    }
+    for (i = 1; i < order.length; i++) {
+      var end = order[i];
+      var deadEnd = (nb[end] || []).length === 1;
+      if (dist[end] === roll || deadEnd) {
+        var path = [], k = end;
+        while (k !== start) { path.unshift(k); k = prev[k]; }
+        found.push({
+          station: end,
+          path: path,
+          museum: L.museumAt[end] || null,
+          stoppedEarly: path.length < roll
+        });
+      }
+    }
+    return found;
+  }
+
+  function finish(state, previous) {
+    var best = -1, winners = [], i;
+    for (i = 0; i < state.players.length; i++) {
+      var c = state.players[i].treasures.length;
+      if (c > best) { best = c; winners = [state.players[i].id]; }
+      else if (c === best) { winners.push(state.players[i].id); }
+    }
+    state.phase = "over";
+    state.winners = winners;
+    state.destinations = [];
+    state.lastEvent = {
+      type: "over",
+      player: previous ? previous.player : state.players[state.current].id,
+      roll: previous ? previous.roll : null,
+      station: previous ? previous.station : null,
+      museum: previous ? previous.museum : null,
+      treasures: previous ? previous.treasures : [],
+      previous: previous || null
+    };
+    return state;
+  }
+
+  // Ends the current turn. `event` is the event that describes what just happened;
+  // it stays as lastEvent unless the game ends (then it is kept as lastEvent.previous).
+  function passTurn(state, event) {
+    state.lastEvent = event;
+    state.destinations = [];
+    if (totalStock(state) === 0) { return finish(state, event); }
+    var next = state.current + 1;
+    if (next >= state.players.length) {
+      if (state.round + 1 > state.maxRounds) { return finish(state, event); }
+      next = 0;
+      state.round += 1;
+    }
+    state.current = next;
+    state.phase = "roll";
+    return state;
+  }
+
+  function createGame(data, options) {
+    if (!data || !data.stations || !data.lines || !data.museums) { fail("createGame needs the game data"); }
+    options = options || {};
+    var list = options.players;
+    if (!list || !list.length) { fail("createGame needs at least one player"); }
+    var L = lookups(data);
+    if (!L.nb[data.start]) { fail("start station \"" + data.start + "\" is not in the data"); }
+    var rounds = options.rounds;
+    if (rounds === undefined || rounds === null) { rounds = data.rules && data.rules.rounds; }
+    rounds = Math.floor(Number(rounds));
+    if (!(rounds >= 1)) { fail("rounds must be a whole number of 1 or more"); }
+    var rng = options.rng || Math.random;
+    if (typeof rng !== "function") { fail("rng must be a function"); }
+
+    var players = [], stock = {}, i, j;
+    for (i = 0; i < list.length; i++) {
+      var p = list[i] || {};
+      players.push({
+        id: i,
+        name: (p.name !== undefined && p.name !== null && String(p.name) !== "") ? String(p.name) : "Player " + (i + 1),
+        color: p.color || DEFAULT_COLORS[i % DEFAULT_COLORS.length],
+        station: data.start,
+        treasures: []
+      });
+    }
+    for (i = 0; i < data.museums.length; i++) {
+      var m = data.museums[i], items = [];
+      for (j = 0; j < m.treasures.length; j++) {
+        items.push({ name: m.treasures[j].name, note: m.treasures[j].note });
+      }
+      stock[m.code] = items;
+    }
+
+    return {
+      data: data,
+      players: players,
+      current: 0,
+      round: 1,
+      maxRounds: rounds,
+      stock: stock,
+      phase: "roll",
+      roll: null,
+      destinations: [],
+      lastEvent: { type: "turn", player: 0, roll: null, station: data.start, museum: null, treasures: [] },
+      winners: null,
+      rng: rng
+    };
+  }
+
+  function turnOptions(state) {
+    if (!state || state.phase !== "roll") { return { canMove: false, canCollect: false }; }
+    var me = state.players[state.current];
+    return { canMove: true, canCollect: stockedMuseumAt(state, me.station) !== null };
+  }
+
+  function rollMove(state) {
+    if (state.phase !== "roll") { fail("rollMove is only valid in phase \"roll\" (phase is \"" + state.phase + "\")"); }
+    var me = state.players[state.current];
+    var roll = rollDie(state);
+    state.roll = roll;
+    state.destinations = destinationsFrom(state.data, me.station, roll);
+    if (state.destinations.length === 0) {
+      return passTurn(state, { type: "turn", player: me.id, roll: roll, station: me.station, museum: null, treasures: [] });
+    }
+    state.phase = "choose";
+    state.lastEvent = { type: "rolled", player: me.id, roll: roll, station: me.station, museum: null, treasures: [] };
+    return state;
+  }
+
+  function chooseMove(state, i) {
+    if (state.phase !== "choose") { fail("chooseMove is only valid in phase \"choose\" (phase is \"" + state.phase + "\")"); }
+    if (typeof i !== "number" || Math.floor(i) !== i || i < 0 || i >= state.destinations.length) {
+      fail("chooseMove index " + i + " is not one of the " + state.destinations.length + " destinations");
+    }
+    var me = state.players[state.current];
+    var dest = state.destinations[i];
+    me.station = dest.station;
+    var event = {
+      type: "moved", player: me.id, roll: state.roll, station: dest.station,
+      museum: dest.museum, treasures: [], path: dest.path.slice(), stoppedEarly: dest.stoppedEarly
+    };
+    if (stockedMuseumAt(state, dest.station)) {
+      state.phase = "collect";
+      state.destinations = [];
+      state.lastEvent = event;
+      return state;
+    }
+    return passTurn(state, event);
+  }
+
+  function rollCollect(state) {
+    if (state.phase !== "collect" && state.phase !== "roll") {
+      fail("rollCollect is only valid in phase \"collect\" or \"roll\" (phase is \"" + state.phase + "\")");
+    }
+    var me = state.players[state.current];
+    var code = stockedMuseumAt(state, me.station);
+    if (!code) { fail("rollCollect needs the current player to stand on a museum that still has treasures"); }
+    var roll = rollDie(state);
+    var shelf = state.stock[code];
+    var take = Math.min(roll, shelf.length);
+    var got = [];
+    for (var k = 0; k < take; k++) {
+      var item = shelf.splice(pickIndex(state, shelf.length), 1)[0];
+      var treasure = { museum: code, name: item.name, note: item.note };
+      me.treasures.push(treasure);
+      got.push({ museum: code, name: item.name, note: item.note });
+    }
+    state.roll = roll;
+    return passTurn(state, { type: "collected", player: me.id, roll: roll, station: me.station, museum: code, treasures: got });
+  }
+
+  function standings(state) {
+    var rows = [];
+    for (var i = 0; i < state.players.length; i++) {
+      var p = state.players[i];
+      rows.push({ id: p.id, name: p.name, color: p.color, count: p.treasures.length });
+    }
+    rows.sort(function (a, b) { return (b.count - a.count) || (a.id - b.id); });
+    return rows;
+  }
+
+  return {
+    createGame: createGame,
+    turnOptions: turnOptions,
+    rollMove: rollMove,
+    chooseMove: chooseMove,
+    rollCollect: rollCollect,
+    standings: standings,
+    neighbours: neighbours,
+    destinationsFrom: destinationsFrom
+  };
+});
+
+</script>
+<script>
+/* Treasure thumbnails: an original icon per kind of treasure, or a real image when the
+   data carries one (treasure.image as a data URI or relative file, with treasure.credit). */
+(function (root) {
+  'use strict';
+  var P = {
+    painting: '<rect x="3" y="4" width="18" height="16" rx="1"/><rect x="6" y="7" width="12" height="10"/><path d="M6 15l3.5-4 3 3 2-2 3.5 4"/><circle cx="15" cy="10" r="1"/>',
+    photo: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 6l1.5-2.5h5L16 6"/><circle cx="12" cy="12.5" r="3.5"/>',
+    sculpture: '<path d="M6 21h12M8 21v-3h8v3"/><path d="M12 18v-3"/><path d="M9 15c-1.5-2-1.5-4 0-5.5C8 7 9.5 4 12 4s4 3 3 5.5c1.5 1.5 1.5 3.5 0 5.5z"/>',
+    textile: '<path d="M4 4h16v13l-2.5 3-2.5-3-3 3-3-3-2.5 3L4 17z"/><path d="M4 9h16M9 4v13M15 4v13"/>',
+    building: '<path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6M9 11h1.5M13.5 11H15"/>',
+    room: '<path d="M4 20V5h16v15"/><path d="M2 20h20"/><rect x="7" y="8" width="4" height="4"/><path d="M14 20v-8h4v8M16.7 16h.01"/>',
+    ship: '<path d="M3 16h18l-2.5 4h-13z"/><path d="M12 16V3M12 4l6 9h-6M12 6l-5 7h5"/>',
+    aircraft: '<path d="M12 2c1 0 1.5 1.5 1.5 3v4l7.5 5v2l-7.5-2.5V18l2.5 2v1.5L12 20.5 8 21.5V20l2.5-2v-4.5L3 16v-2l7.5-5V5c0-1.5.5-3 1.5-3z"/>',
+    spacecraft: '<path d="M12 2c3 3 4 7 4 11l-1.5 4h-5L8 13c0-4 1-8 4-11z"/><circle cx="12" cy="9" r="1.8"/><path d="M8 13l-3 4 3.5.5M16 13l3 4-3.5.5M10.5 20l1.5 2 1.5-2"/>',
+    train: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 3v8M15 3v8"/><path d="M8.5 14h.01M15.5 14h.01M8 17l-2.5 4M16 17l2.5 4"/>',
+    animal: '<path d="M3 13c2-5 7-7 12-5 2 .8 3.5 2.5 6 2-1 2-2.5 3-4.5 3.5C14 16 8 17 3 13z"/><path d="M3 13l-1-3M3 13l-1 3M16 10.5h.01"/><path d="M9 8.5c.5-1.5 1.5-2.5 3-3"/>',
+    fossil: '<path d="M4 20c0-6 3-10 8-10 3 0 5-2 5-5"/><path d="M17 5c2 0 3.5 1.5 3.5 3.5S19 12 17 12c-2 0-3-1-5-1"/><path d="M8 13l-1.5-2.5M10.5 11.5L10 8.5M13.5 11l.5-3M6 16l-2.5-1.5M18.5 7.5h.01"/>',
+    gem: '<path d="M6 4h12l4 5-10 11L2 9z"/><path d="M2 9h20M9 4l-2 5 5 11 5-11-2-5"/>',
+    light: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/><path d="M12 8v4"/>',
+    film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/><path d="M10.5 9.5l4 2.5-4 2.5z"/>',
+    instrument: '<path d="M2 11v3M2 12.5h9"/><path d="M11 10.5h5c3 0 5-1.5 6-3.5v11c-1-2-3-3.5-6-3.5h-5z"/><path d="M12.5 10.5V8M15 10.5V8M17.5 10.2V8"/>',
+    puppet: '<circle cx="12" cy="8" r="4.5"/><path d="M10.2 7.5h.01M13.8 7.5h.01M10 10c1.2 1 2.8 1 4 0"/><path d="M7.5 21v-4c0-2.5 2-4.5 4.5-4.5s4.5 2 4.5 4.5v4M7.5 16L4 13M16.5 16L20 13"/>',
+    furniture: '<path d="M7 12V5c0-1 1-2 2-2h6c1 0 2 1 2 2v7"/><path d="M5 12h14v4H5zM6 16v5M18 16v5M5 12V9.5M19 12V9.5"/>',
+    garden: '<path d="M12 21V11"/><path d="M12 11c0-4-2.5-6.5-6-7 0 4 2 7 6 7zM12 14c0-3.5 2.5-5.5 6-6 0 3.5-2 6-6 6z"/><path d="M5 21h14"/>',
+    map: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 2.5 4.5 5.5 4.5 9s-1.5 6.5-4.5 9c-3-2.5-4.5-5.5-4.5-9S9 5.5 12 3z"/>',
+    document: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 11h7M9 14.5h7M9 18h4"/>',
+    object: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>'
+  };
+  var index = null;
+  function build() {
+    index = {};
+    var d = root.GAME_DATA || { museums: [] };
+    d.museums.forEach(function (m) {
+      m.treasures.forEach(function (t) {
+        index[m.code + '|' + t.name] = t; index[m.name + '|' + t.name] = t;
+      });
+    });
+  }
+  function find(museum, name) { if (!index) { build(); } return index[museum + '|' + name] || null; }
+
+  // Returns a DOM node: a real image when one is supplied, otherwise the icon for its kind.
+  function thumb(museum, name, extraClass) {
+    var t = find(museum, name) || {};
+    var box = document.createElement('span');
+    box.className = 'tart' + (extraClass ? ' ' + extraClass : '');
+    if (t.image) {
+      var img = document.createElement('img');
+      img.src = t.image; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+      img.onerror = function () { box.classList.remove('tart--img'); box.innerHTML = svg(t.kind); };
+      box.classList.add('tart--img'); box.appendChild(img);
+    } else {
+      box.innerHTML = svg(t.kind);
+    }
+    box.setAttribute('aria-hidden', 'true');
+    return box;
+  }
+  function svg(kind) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false">' +
+      (P[kind] || P.object) + '</svg>';
+  }
+  function credit(museum, name) { var t = find(museum, name); return t && t.image && t.credit ? t.credit : ''; }
+  root.TreasureArt = { thumb: thumb, credit: credit, kinds: Object.keys(P) };
+})(typeof window !== 'undefined' ? window : this);
+
+</script>
+<script>
+/* map.js : the board for the museum game, drawn as inline SVG.
+   Exposes window.MapView (see CONTRACT.md, "File 2: map.js").
+   No external assets, no libraries, no network. Works alone: it injects its own CSS. */
+(function (root) {
+  'use strict';
+
+  /* ------------------------------------------------------------------ */
+  /* Layout tables (hand placed)                                         */
+  /* ------------------------------------------------------------------ */
+
+  var VB = { x: 10, y: 14, w: 1140, h: 1150 };
+
+  // id: [x, y, label side, short label, dx, dy]
+  // label side: r, l, a (above), b (below), ar, al, br, bl
+  var LAYOUT = {
+    // Eighth Avenue and Central Park West (west trunk)
+    a190: [192, 64, 'l', '190 St'],
+    a168: [192, 112, 'l', '168 St'],
+    a145: [192, 160, 'l', '145 St'],
+    a125: [192, 208, 'l', '125 St'],
+    a110: [192, 256, 'l', '110 St'],
+    a96: [192, 304, 'l', '96 St'],
+    a81: [192, 352, 'l', '81 St'],
+    a72: [192, 400, 'l', '72 St'],
+    cc: [192, 448, 'l', 'Columbus Circle'],
+    tsq: [240, 640, 'bl', 'Times Sq'],
+    penn: [192, 688, 'l', 'Penn Station'],
+    e23: [192, 736, 'l', '23 St'],
+    e14: [192, 784, 'l', '14 St 8 Av'],
+    w4: [376, 832, 'bl', 'West 4 St'],
+    canal_w: [376, 880, 'l', 'Canal St'],
+    // Lexington Avenue (east trunk)
+    yankee: [616, 64, 'r', 'Yankee Stadium'],
+    gc149: [568, 112, 'br', '149 St'],
+    lex125: [520, 160, 'l', '125 St'],
+    lex103: [520, 208, 'l', '103 St'],
+    lex96: [520, 256, 'l', '96 St'],
+    lex86: [520, 304, 'l', '86 St'],
+    lex77: [520, 352, 'l', '77 St'],
+    lex68: [520, 400, 'l', '68 St'],
+    lex59: [520, 448, 'ar', '59 St'],
+    lex51: [520, 544, 'ar', '51 St'],
+    gc: [520, 640, 'br', 'Grand Central', 6, 4],
+    park33: [520, 688, 'r', '33 St'],
+    park23: [520, 736, 'r', '23 St'],
+    usq: [472, 784, 'br', 'Union Sq'],
+    bleecker: [472, 832, 'ar', 'Bleecker St'],
+    canal_e: [472, 880, 'l', 'Canal St'],
+    bbch: [472, 928, 'r', 'Brooklyn Bridge'],
+    fulton: [472, 976, 'r', 'Fulton St'],
+    bowling: [472, 1024, 'ar', 'Bowling Green'],
+    // Brooklyn
+    boro: [556, 1108, 'b', 'Borough Hall'],
+    atlantic: [640, 1108, 'a', 'Atlantic Av'],
+    gap: [724, 1108, 'b', 'Grand Army Plaza'],
+    epkwy: [808, 1108, 'r', 'Eastern Parkway'],
+    // Midtown
+    hy: [92, 640, 'a', 'Hudson Yards'],
+    bryant: [376, 632, 'ar', 'Bryant Park'],
+    sev57: [240, 448, 'a', '57 St'],
+    fifth59: [380, 448, 'b', '5 Av 59 St'],
+    sev53: [288, 544, 'ar', '7 Av 53 St'],
+    fifth53: [404, 544, 'a', '5 Av 53 St'],
+    rock: [332, 588, 'r', 'Rockefeller Center', 0, -7],
+    herald: [376, 688, 'ar', 'Herald Sq'],
+    six14: [376, 784, 'br', '14 St 6 Av'],
+    delancey: [592, 832, 'b', 'Delancey St'],
+    // Queens
+    vernon: [624, 640, 'al', 'Vernon Blvd'],
+    courtsq: [672, 592, 'r', 'Court Sq'],
+    qbp: [720, 544, 'br', 'Queensboro Plaza', 0, 4],
+    a36: [720, 448, 'r', '36 Av'],
+    woodside: [800, 544, 'a', 'Woodside'],
+    jackson: [888, 544, 'a', 'Jackson Heights'],
+    junction: [936, 592, 'r', 'Junction Blvd', 0, -6],
+    corona: [984, 640, 'r', '103 St Corona'],
+    s111: [1032, 688, 'r', '111 St', 0, -6],
+    willets: [1080, 736, 'b', 'Willets Point'],
+    // Staten Island
+    stgeorge: [400, 1096, 'b', 'St George'],
+    snug: [304, 1096, 'l', 'Snug Harbor']
+  };
+
+  // Short museum names shown beside the code badge.
+  var MUSEUM_SHORT = {
+    FRK: 'Frick Collection', MET: 'The Met', GUG: 'Guggenheim', MCNY: 'City of New York',
+    MOMA: 'MoMA', INT: 'Intrepid', NYH: 'NY Historical', NAT: 'Natural History',
+    CLO: 'Cloisters', WHI: 'Whitney', TEN: 'Tenement Museum', SEA: 'Seaport Museum',
+    TRA: 'Transit Museum', BKM: 'Brooklyn Museum', PS1: 'MoMA PS1', MMI: 'Moving Image',
+    ARM: 'Armstrong House', QNS: 'Queens Museum', SMH: 'Studio Museum', BXM: 'Bronx Museum',
+    SIM: 'Staten Island Museum'
+  };
+
+  // Wide interchange drawn as a pill: station id -> [x of first anchor, x of last anchor]
+  var PILLS = { tsq: [192, 288] };
+
+  // Explicit routes. Items: 'id' (station at its own position), ['id', x, y] (station, but this
+  // line passes at x, y inside the station marker), [x, y] (a bend).
+  var ROUTES = {
+    green: ['yankee', 'gc149', 'lex125', 'lex103', 'lex96', 'lex86', 'lex77', 'lex68', 'lex59', 'lex51',
+      'gc', 'park33', 'park23', 'usq', 'bleecker', 'canal_e', 'bbch', 'fulton', 'bowling', 'boro'],
+    red: ['boro', 'atlantic', 'gap', 'epkwy'],
+    shuttle: [['gc', 520, 648], ['tsq', 288, 648]],
+    purple: ['hy', ['tsq', 240, 640], [288, 640], [296, 632], 'bryant', [512, 632], 'gc', 'vernon',
+      'courtsq', 'qbp', 'woodside', 'jackson', 'junction', 'corona', 's111', 'willets'],
+    blue: ['a190', 'a168', 'a145', 'a125', 'a110', 'a96', 'a81', 'a72', 'cc', ['tsq', 192, 640],
+      'penn', 'e23', 'e14', [240, 832], 'w4', 'canal_w', 'fulton'],
+    crosstown: ['courtsq', [624, 544], 'lex51', 'fifth53', 'sev53', ['tsq', 288, 640]],
+    orange: ['cc', 'sev53', 'rock', 'bryant', 'herald', 'six14', 'w4', 'bleecker', 'delancey'],
+    concourse: ['a145', [288, 64], 'yankee'],
+    ferry: ['bowling', 'stgeorge', 'snug'],
+    grey: ['e14', 'six14', 'usq'],
+    yellow: ['a36', 'qbp', [624, 448], 'lex59', 'fifth59', 'sev57', ['tsq', 240, 640], [288, 688],
+      'herald', 'usq']
+  };
+
+  // Land, as rounded polygons (the round comes from a fat stroke in the same color).
+  var LAND = [
+    // Manhattan
+    [[40, 40], [424, 40], [540, 156], [546, 770], [640, 802], [640, 872], [505, 1050], [440, 1050], [330, 1020], [40, 842]],
+    // The Bronx
+    [[312, -150], [312, -3000], [4000, -3000], [4000, 150], [588, 150], [462, 0]],
+    // Queens and Brooklyn
+    [[604, 196], [4000, 196], [4000, 4000], [504, 4000], [504, 1088], [684, 892], [684, 806], [604, 772]],
+    // Staten Island
+    [[128, 1078], [436, 1078], [452, 1120], [420, 1240], [420, 4000], [128, 4000]]
+  ];
+  var PARK = { x: 228, y: 250, w: 152, h: 166 };
+  var PLACE_NAMES = [
+    { t: 'MANHATTAN', x: 122, y: 548 },
+    { t: 'THE BRONX', x: 900, y: 96 },
+    { t: 'QUEENS', x: 930, y: 400 },
+    { t: 'BROOKLYN', x: 900, y: 980 },
+    { t: 'STATEN ISLAND', x: 250, y: 1146 },
+    { t: 'CENTRAL PARK', x: 304, y: 337, park: true }
+  ];
+  var START_TAG = { x: 460, y: 607, w: 38, h: 14 };
+
+  var LABEL_SIZE = 12;
+  var LINE_H = 13;
+
+  /* ------------------------------------------------------------------ */
+  /* Pure model (shared by the renderer and the Node overlap check)      */
+  /* ------------------------------------------------------------------ */
+
+  // Rough Helvetica advance widths (in em), so that label boxes can be estimated without a browser.
+  function estWidth(text, bold, size) {
+    var em = 0, i, c;
+    for (i = 0; i < text.length; i++) {
+      c = text.charAt(i);
+      if (c === ' ') em += 0.28;
+      else if ('iljI.,:;\'|'.indexOf(c) >= 0) em += 0.26;
+      else if ('ftr()'.indexOf(c) >= 0) em += 0.32;
+      else if ('mMW'.indexOf(c) >= 0) em += 0.86;
+      else if (c === 'w') em += 0.72;
+      else if (c >= '0' && c <= '9') em += 0.556;
+      else if (c >= 'A' && c <= 'Z') em += 0.7;
+      else em += 0.545;
+    }
+    return em * size * (bold ? 1.17 : 1.1);
+  }
+
+  function buildModel(data, measure) {
+    measure = measure || estWidth;
+    var nodes = {}, museumAt = {}, lineCount = {}, order = [];
+    (data.museums || []).forEach(function (m) { museumAt[m.station] = m; });
+    (data.lines || []).forEach(function (l) {
+      l.stops.forEach(function (s) { lineCount[s] = (lineCount[s] || 0) + 1; });
+    });
+    var spare = 0;
+    (data.stations || []).forEach(function (s) {
+      var L = LAYOUT[s.id];
+      if (!L) { L = [60 + 46 * (spare++), VB.y + VB.h - 30, 'a', s.name]; }
+      var museum = museumAt[s.id] || null;
+      var n = {
+        id: s.id, name: s.name, x: L[0], y: L[1], mode: L[2], label: L[3],
+        dx: L[4] || 0, dy: L[5] || 0, museum: museum,
+        transfer: (lineCount[s.id] || 0) > 1, start: s.id === data.start, pill: PILLS[s.id] || null
+      };
+      if (n.pill) { n.kind = 'pill'; n.hw = (n.pill[1] - n.pill[0]) / 2 + 14; n.hh = 14; }
+      else if (museum) { n.kind = 'museum'; n.hw = 17; n.hh = 9; }
+      else if (n.start) { n.kind = 'start'; n.hw = 14; n.hh = 14; }
+      else if (n.transfer) { n.kind = 'transfer'; n.hw = 7; n.hh = 7; }
+      else { n.kind = 'stop'; n.hw = 4.5; n.hh = 4.5; }
+      n.lab = labelFor(n, measure);
+      // the stock badge sits on the corner away from the label
+      n.badgeSide = /^(r|ar|br)$/.test(n.mode) ? -1 : 1;
+      nodes[s.id] = n; order.push(n);
+    });
+
+    var lines = [], pair = {};
+    (data.lines || []).forEach(function (l) {
+      var route = ROUTES[l.id], ok = !!route;
+      if (ok) {
+        var ids = route.filter(function (it) { return typeof it === 'string' || typeof it[0] === 'string'; })
+          .map(function (it) { return typeof it === 'string' ? it : it[0]; });
+        ok = ids.join('|') === l.stops.join('|');
+      }
+      if (!ok) route = l.stops.slice();
+      var pts = [], prevId = null, run = [];
+      route.forEach(function (it) {
+        var id = null, p;
+        if (typeof it === 'string') { id = it; p = [nodes[it].x, nodes[it].y]; }
+        else if (typeof it[0] === 'string') { id = it[0]; p = [it[1], it[2]]; }
+        else p = [it[0], it[1]];
+        pts.push(p);
+        run.push(p);
+        if (id) {
+          if (prevId && !pair[prevId + '|' + id] && !pair[id + '|' + prevId]) pair[prevId + '|' + id] = run.slice();
+          prevId = id; run = [p];
+        }
+      });
+      lines.push({ id: l.id, name: l.name, trains: l.trains, color: l.color, stops: l.stops, pts: pts, routed: ok });
+    });
+
+    function pairGeom(a, b) {
+      var g = pair[a + '|' + b];
+      if (g) return g;
+      g = pair[b + '|' + a];
+      if (g) return g.slice().reverse();
+      if (nodes[a] && nodes[b]) return [[nodes[a].x, nodes[a].y], [nodes[b].x, nodes[b].y]];
+      return null;
+    }
+    return { nodes: nodes, order: order, lines: lines, pairGeom: pairGeom, museumAt: museumAt };
+  }
+
+  function labelFor(n, measure) {
+    var rows = [{ t: n.label, b: !!n.start }];
+    if (n.museum) rows.push({ t: MUSEUM_SHORT[n.museum.code] || n.museum.name, b: true });
+    var H = rows.length * LINE_H, m = n.mode, anchor, x, top;
+    if (m === 'r') { anchor = 'start'; x = n.x + n.hw + 6; top = n.y - H / 2; }
+    else if (m === 'l') { anchor = 'end'; x = n.x - n.hw - 6; top = n.y - H / 2; }
+    else if (m === 'a') { anchor = 'middle'; x = n.x; top = n.y - n.hh - (n.museum ? 11 : 5) - H; }
+    else if (m === 'b') { anchor = 'middle'; x = n.x; top = n.y + n.hh + 5; }
+    else if (m === 'ar') { anchor = 'start'; x = n.x + n.hw + 3; top = n.y - 5 - H; }
+    else if (m === 'br') { anchor = 'start'; x = n.x + n.hw + 3; top = n.y + 5; }
+    else if (m === 'al') { anchor = 'end'; x = n.x - n.hw - 3; top = n.y - 5 - H; }
+    else { anchor = 'end'; x = n.x - n.hw - 3; top = n.y + 5; }
+    x += n.dx; top += n.dy;
+    var w = 0;
+    rows.forEach(function (r, i) {
+      r.y = top + 10 + i * LINE_H;
+      r.w = measure(r.t, r.b, LABEL_SIZE);
+      if (r.w > w) w = r.w;
+    });
+    var x0 = anchor === 'start' ? x : anchor === 'end' ? x - w : x - w / 2;
+    return { anchor: anchor, x: x, rows: rows, box: { x0: x0, y0: top + 1, x1: x0 + w, y1: top + H } };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Renderer                                                            */
+  /* ------------------------------------------------------------------ */
+
+  var NS = 'http://www.w3.org/2000/svg';
+  var HOP_MS = 220;
+  var MAX_K = 4;
+
+  var st = null;            // current mount
+  var museumCb = null;
+
+  var CSS = [
+    '.mapview{position:relative;width:100%;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--ink,#141414);',
+    'background:var(--water,#dfe9ee);border-radius:var(--radius,10px);overflow:hidden;-webkit-user-select:none;user-select:none}',
+    '.mapview.mapview--fill{height:100%}',
+    '.mapview .mv-svg{display:block;width:100%;height:auto;aspect-ratio:1140/1150;max-height:88vh;cursor:grab;touch-action:pan-y}',
+    '.mapview.mapview--narrow .mv-svg{aspect-ratio:4/5}',
+    '.mapview.mapview--fill .mv-svg{height:100%;aspect-ratio:auto;max-height:none}',
+    '.mapview.mapview--zoomed .mv-svg{touch-action:none}',
+    '.mapview.mapview--dragging .mv-svg{cursor:grabbing}',
+    '.mapview .mv-water{fill:var(--water,#dfe9ee)}',
+    '.mapview .mv-land{fill:var(--land,#ece7da);stroke:var(--land,#ece7da);stroke-width:18;stroke-linejoin:round}',
+    '.mapview .mv-park{fill:#d5e3c5}',
+    '.mapview .mv-place{font-size:11px;font-weight:700;letter-spacing:2.5px;fill:var(--ink,#141414);opacity:.3;text-anchor:middle}',
+    '.mapview .mv-place--park{font-size:9px;letter-spacing:1.5px;opacity:.4}',
+    '.mapview .mv-case{fill:none;stroke:var(--land,#ece7da);stroke-width:9;stroke-linecap:round;stroke-linejoin:round}',
+    '.mapview .mv-line{fill:none;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}',
+    '.mapview .mv-line--ferry{stroke-dasharray:2 9;stroke-width:5}',
+    '.mapview .mv-case--ferry{stroke:none}',
+    '.mapview .mv-stop{fill:#fff;stroke:var(--ink,#141414);stroke-width:2}',
+    '.mapview .mv-xfer{fill:#fff;stroke:var(--ink,#141414);stroke-width:2.5}',
+    '.mapview .mv-start-ring{fill:none;stroke:var(--accent,#fccc0a);stroke-width:5}',
+    '.mapview .mv-start{fill:#fff;stroke:var(--ink,#141414);stroke-width:3}',
+    '.mapview .mv-start-dot{fill:var(--ink,#141414)}',
+    '.mapview .mv-tag rect{fill:var(--sign,#141414)}',
+    '.mapview .mv-tag text{fill:var(--sign-text,#fff);font-size:9px;font-weight:700;letter-spacing:1px;text-anchor:middle}',
+    '.mapview .mv-label{font-size:12px;fill:var(--ink,#141414)}',
+    '.mapview .mv-label .mv-b{font-weight:700}',
+    '.mapview .mv-museum{cursor:pointer;outline:none}',
+    '.mapview .mv-museum .mv-hit{fill:transparent}',
+    '.mapview .mv-museum .mv-badge{fill:var(--sign,#141414);stroke:#fff;stroke-width:1.5}',
+    '.mapview .mv-museum .mv-code{fill:var(--sign-text,#fff);font-size:9.5px;font-weight:700;text-anchor:middle;letter-spacing:.3px}',
+    '.mapview .mv-museum .mv-count-bg{fill:var(--accent,#fccc0a);stroke:var(--ink,#141414);stroke-width:1.2}',
+    '.mapview .mv-museum .mv-count{fill:var(--ink,#141414);font-size:9.5px;font-weight:700;text-anchor:middle}',
+    '.mapview .mv-museum:hover .mv-badge{stroke:var(--accent,#fccc0a);stroke-width:2.5}',
+    '.mapview .mv-museum:focus-visible .mv-badge{stroke:var(--accent,#fccc0a);stroke-width:4}',
+    '.mapview .mv-museum.mv-empty .mv-badge{fill:#b4afa3}',
+    '.mapview .mv-museum.mv-empty .mv-count-g{display:none}',
+    '.mapview .mv-label.mv-empty .mv-b{fill:var(--muted,#6b6b6b);font-weight:400}',
+    '.mapview .mv-dim{transition:opacity .2s}',
+    '.mapview.mapview--picking .mv-dim{opacity:.45}',
+    '.mapview .mv-label{transition:opacity .2s}',
+    '.mapview.mapview--picking .mv-label{opacity:.6}',
+    '.mapview.mapview--picking .mv-label.mv-dest{opacity:1;font-weight:700}',
+    '.mapview.mapview--picking .mv-museum{pointer-events:none}',
+    '.mapview .mv-route{fill:none;stroke:var(--accent,#fccc0a);stroke-opacity:.75;stroke-width:15;stroke-linecap:round;stroke-linejoin:round}',
+    '.mapview .mv-route-edge{fill:none;stroke:var(--ink,#141414);stroke-opacity:.28;stroke-width:19;stroke-linecap:round;stroke-linejoin:round}',
+    '.mapview .mv-token{pointer-events:none}',
+    '.mapview .mv-token-body{stroke:#fff;stroke-width:2}',
+    '.mapview .mv-token-text{font-size:11px;font-weight:700;text-anchor:middle;fill:#fff;stroke:rgba(0,0,0,.6);stroke-width:2.2px;paint-order:stroke}',
+    '.mapview .mv-token-ring{fill:none;stroke:var(--ink,#141414);stroke-width:2.5;display:none}',
+    '.mapview .mv-token-halo{fill:none;stroke:var(--accent,#fccc0a);stroke-width:3;display:none;transform-box:fill-box;transform-origin:center}',
+    '.mapview .mv-token.mv-active .mv-token-ring,.mapview .mv-token.mv-active .mv-token-halo{display:inline}',
+    '.mapview .mv-token.mv-active .mv-token-halo{animation:mv-halo 1.6s ease-in-out infinite}',
+    '.mapview .mv-target{cursor:pointer;outline:none}',
+    '.mapview .mv-target-hit{fill:rgba(252,204,10,.001)}',
+    '.mapview .mv-target-fill{fill:var(--accent,#fccc0a);fill-opacity:.22}',
+    '.mapview .mv-target-edge{fill:none;stroke:var(--ink,#141414);stroke-width:7}',
+    '.mapview .mv-target-ring{fill:none;stroke:var(--accent,#fccc0a);stroke-width:4}',
+    '.mapview .mv-target-pulse{fill:none;stroke:var(--ink,#141414);stroke-width:2.5;transform-box:fill-box;transform-origin:center;animation:mv-pulse 1.4s ease-out infinite}',
+    '.mapview .mv-target:hover .mv-target-fill{fill-opacity:.6}',
+    '.mapview .mv-target:focus .mv-target-fill,.mapview .mv-target:focus-visible .mv-target-fill{fill-opacity:.7}',
+    '.mapview .mv-target:focus-visible .mv-target-edge{stroke-width:11}',
+    '.mapview .mv-ping{fill:none;stroke:var(--ink,#141414);stroke-width:3;transform-box:fill-box;transform-origin:center;animation:mv-pulse 1s ease-out 2;pointer-events:none}',
+    '.mapview .mv-controls{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:6px;z-index:2}',
+    '.mapview .mv-btn{width:44px;height:44px;padding:0;border:2px solid var(--ink,#141414);border-radius:var(--radius,10px);',
+    'background:var(--panel,#fff);color:var(--ink,#141414);cursor:pointer;display:flex;align-items:center;justify-content:center}',
+    '.mapview .mv-btn:hover{background:var(--accent,#fccc0a)}',
+    '.mapview .mv-btn:focus-visible{outline:3px solid var(--accent,#fccc0a);outline-offset:2px}',
+    '.mapview .mv-btn:disabled{opacity:.4;cursor:default;background:var(--panel,#fff)}',
+    '.mapview .mv-btn svg{width:20px;height:20px;display:block}',
+    '@keyframes mv-pulse{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.9);opacity:0}}',
+    '@keyframes mv-halo{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.25);opacity:.45}}',
+    '@media (prefers-reduced-motion: reduce){.mapview .mv-target-pulse,.mapview .mv-ping,.mapview .mv-token.mv-active .mv-token-halo{animation:none}',
+    '.mapview .mv-target-pulse,.mapview .mv-ping{opacity:0}.mapview .mv-dim{transition:none}}'
+  ].join('\n');
+
+  function injectCss() {
+    if (document.getElementById('mapview-style')) return;
+    var s = document.createElement('style');
+    s.id = 'mapview-style';
+    s.textContent = CSS;
+    (document.head || document.documentElement).appendChild(s);
+  }
+
+  function el(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    if (attrs) for (var k in attrs) if (Object.prototype.hasOwnProperty.call(attrs, k)) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function pointsAttr(pts) { return pts.map(function (p) { return p[0] + ',' + p[1]; }).join(' '); }
+  function reducedMotion() {
+    try { return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+    catch (e) { return false; }
+  }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function activate(node, fn) {
+    node.addEventListener('click', function (ev) { fn(ev); });
+    node.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') { ev.preventDefault(); fn(ev); }
+    });
+  }
+
+  /* ---------- mount ---------- */
+
+  function mount(container, data) {
+    if (!container) return;
+    data = data || root.GAME_DATA;
+    if (!data) return;
+    injectCss();
+    if (st) teardown();
+    var hadHeight = container.clientHeight >= 240 && !container.querySelector('.mapview');
+    while (container.firstChild) container.removeChild(container.firstChild);
+
+    var model = buildModel(data);
+    var wrap = document.createElement('div');
+    wrap.className = 'mapview' + (hadHeight ? ' mapview--fill' : '');
+    container.appendChild(wrap);
+
+    var svg = el('svg', {
+      'class': 'mv-svg', viewBox: VB.x + ' ' + VB.y + ' ' + VB.w + ' ' + VB.h,
+      preserveAspectRatio: 'xMidYMid meet', role: 'group',
+      'aria-label': 'Subway style map of New York City museums'
+    }, wrap);
+    var vp = el('g', { 'class': 'mv-viewport' }, svg);
+
+    st = {
+      container: container, wrap: wrap, svg: svg, vp: vp, data: data, model: model,
+      players: [], tokens: {}, active: null, stock: {}, museumEls: {}, labelEls: {},
+      picking: null, view: { k: 1, cx: VB.x + VB.w / 2, cy: VB.y + VB.h / 2 }, userMoved: false,
+      homed: false, cleanup: [], tween: null, anims: {}
+    };
+
+    drawBase(st);
+    st.gRoutes = el('g', { 'class': 'mv-routes', 'aria-hidden': 'true' }, vp);
+    drawStations(st);
+    st.gPing = el('g', { 'aria-hidden': 'true' }, vp);
+    st.gTokens = el('g', { 'class': 'mv-tokens', 'aria-hidden': 'true' }, vp);
+    st.gTargets = el('g', { 'class': 'mv-targets' }, vp);
+    buildControls(st);
+    bindPanZoom(st);
+    onResize();
+    applyView(false);
+  }
+
+  function teardown() {
+    if (!st) return;
+    st.cleanup.forEach(function (fn) { try { fn(); } catch (e) { /* ignore */ } });
+    Object.keys(st.anims).forEach(function (id) { var a = st.anims[id]; if (a && a.finish) a.finish(); });
+    if (st.tween) cancelAnimationFrame(st.tween);
+    st = null;
+  }
+
+  function drawBase(s) {
+    var vp = s.vp, m = s.model;
+    var base = el('g', { 'class': 'mv-dim', 'aria-hidden': 'true' }, vp);
+    el('rect', { 'class': 'mv-water', x: -3000, y: -3000, width: 7000, height: 7000 }, base);
+    LAND.forEach(function (poly) { el('polygon', { 'class': 'mv-land', points: pointsAttr(poly) }, base); });
+    el('rect', { 'class': 'mv-park', x: PARK.x, y: PARK.y, width: PARK.w, height: PARK.h, rx: 6 }, base);
+    PLACE_NAMES.forEach(function (p) {
+      var t = el('text', { 'class': 'mv-place' + (p.park ? ' mv-place--park' : ''), x: p.x, y: p.y }, base);
+      t.textContent = p.t;
+    });
+    var gl = el('g', { 'class': 'mv-lines' }, base);
+    // casings first so that crossings stay readable, then the colored lines
+    m.lines.forEach(function (l) {
+      el('polyline', { 'class': 'mv-case' + (l.id === 'ferry' ? ' mv-case--ferry' : ''), points: pointsAttr(l.pts) }, gl);
+    });
+    m.lines.forEach(function (l) {
+      var p = el('polyline', {
+        'class': 'mv-line' + (l.id === 'ferry' ? ' mv-line--ferry' : ''), points: pointsAttr(l.pts), stroke: l.color
+      }, gl);
+      p.setAttribute('data-line', l.id);
+    });
+  }
+
+  function drawStations(s) {
+    var m = s.model, vp = s.vp;
+    var gs = el('g', { 'class': 'mv-stations mv-dim', 'aria-hidden': 'true' }, vp);
+    var glab = el('g', { 'class': 'mv-labels', 'aria-hidden': 'true' }, vp);
+    var gm = el('g', { 'class': 'mv-museums' }, vp);
+
+    m.order.forEach(function (n) {
+      if (n.kind === 'pill') {
+        el('rect', { 'class': 'mv-xfer', x: n.pill[0] - 14, y: n.y - 14, width: n.pill[1] - n.pill[0] + 28, height: 28, rx: 14 }, gs);
+      } else if (n.kind === 'start') {
+        el('circle', { 'class': 'mv-start-ring', cx: n.x, cy: n.y, r: 18 }, gs);
+        el('circle', { 'class': 'mv-start', cx: n.x, cy: n.y, r: 13 }, gs);
+        el('circle', { 'class': 'mv-start-dot', cx: n.x, cy: n.y, r: 4.5 }, gs);
+        var tag = el('g', { 'class': 'mv-tag' }, gs);
+        el('rect', { x: START_TAG.x, y: START_TAG.y, width: START_TAG.w, height: START_TAG.h, rx: 3 }, tag);
+        el('text', { x: START_TAG.x + START_TAG.w / 2 + 0.5, y: START_TAG.y + 10.5 }, tag).textContent = 'START';
+      } else if (n.kind === 'transfer') {
+        el('circle', { 'class': 'mv-xfer', cx: n.x, cy: n.y, r: 7 }, gs);
+      } else if (n.kind === 'stop') {
+        el('circle', { 'class': 'mv-stop', cx: n.x, cy: n.y, r: 4.5 }, gs);
+      }
+
+      var t = el('text', { 'class': 'mv-label', 'text-anchor': n.lab.anchor }, glab);
+      n.lab.rows.forEach(function (r) {
+        var ts = el('tspan', { x: n.lab.x, y: r.y }, t);
+        if (r.b) ts.setAttribute('class', 'mv-b');
+        ts.textContent = r.t;
+      });
+      el('title', null, t).textContent = n.name;
+      s.labelEls[n.id] = t;
+
+      if (n.museum) {
+        var code = n.museum.code;
+        var g = el('g', { 'class': 'mv-museum', role: 'button', tabindex: '0' }, gm);
+        g.setAttribute('data-museum', code);
+        el('rect', { 'class': 'mv-hit', x: n.x - 23, y: n.y - 20, width: 46, height: 36 }, g);
+        el('rect', { 'class': 'mv-badge', x: n.x - 17, y: n.y - 9, width: 34, height: 18, rx: 5 }, g);
+        el('text', { 'class': 'mv-code', x: n.x, y: n.y + 3.5 }, g).textContent = code;
+        var cg = el('g', { 'class': 'mv-count-g' }, g);
+        var bx = n.x + n.badgeSide * 16, by = n.y - 10;
+        el('circle', { 'class': 'mv-count-bg', cx: bx, cy: by, r: 7.5 }, cg);
+        var ct = el('text', { 'class': 'mv-count', x: bx, y: by + 3.4 }, cg);
+        var max = (s.data.rules && s.data.rules.maxTreasuresPerMuseum) || (n.museum.treasures ? n.museum.treasures.length : 6);
+        s.museumEls[code] = { g: g, count: ct, node: n };
+        s.stock[code] = max;
+        activate(g, function () {
+          if (s.picking || s.dragged) return;
+          if (museumCb) museumCb(code);
+        });
+        paintMuseum(s, code);
+      }
+    });
+  }
+
+  function paintMuseum(s, code) {
+    var me = s.museumEls[code];
+    if (!me) return;
+    var c = s.stock[code];
+    var empty = !(c > 0);
+    me.count.textContent = empty ? '' : String(c);
+    me.g.classList.toggle('mv-empty', empty);
+    var lab = s.labelEls[me.node.id];
+    if (lab) lab.classList.toggle('mv-empty', empty);
+    var left = empty ? 'no treasures left' : c === 1 ? '1 treasure left' : c + ' treasures left';
+    me.g.setAttribute('aria-label', me.node.museum.name + ' at ' + me.node.name + ': ' + left + '. Show museum details');
+  }
+
+  /* ---------- controls, pan and zoom ---------- */
+
+  function icon(kind) {
+    var s = el('svg', { viewBox: '0 0 20 20', 'aria-hidden': 'true', focusable: 'false' });
+    var a = { fill: 'none', stroke: 'currentColor', 'stroke-width': 2.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+    function path(d) { var p = el('path', a, s); p.setAttribute('d', d); }
+    if (kind === 'in') path('M10 4v12M4 10h12');
+    else if (kind === 'out') path('M4 10h12');
+    else path('M3 8V3h5M17 8V3h-5M3 12v5h5M17 12v5h-5');
+    return s;
+  }
+
+  function buildControls(s) {
+    var box = document.createElement('div');
+    box.className = 'mv-controls';
+    function btn(kind, label, fn) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'mv-btn';
+      b.setAttribute('aria-label', label); b.title = label;
+      b.appendChild(icon(kind));
+      b.addEventListener('click', function () { s.userMoved = true; fn(); });
+      box.appendChild(b);
+      return b;
+    }
+    s.btnIn = btn('in', 'Zoom in', function () { zoomBy(1.4); });
+    s.btnOut = btn('out', 'Zoom out', function () { zoomBy(1 / 1.4); });
+    s.btnReset = btn('reset', 'Show the whole map', function () { setView(1, VB.x + VB.w / 2, VB.y + VB.h / 2, true); });
+    s.wrap.appendChild(box);
+  }
+
+  function clampView(v) {
+    v.k = clamp(v.k, 1, MAX_K);
+    var hw = VB.w / (2 * v.k), hh = VB.h / (2 * v.k);
+    v.cx = clamp(v.cx, VB.x + hw, VB.x + VB.w - hw);
+    v.cy = clamp(v.cy, VB.y + hh, VB.y + VB.h - hh);
+    return v;
+  }
+
+  function applyView() {
+    if (!st) return;
+    var v = clampView(st.view);
+    var tx = VB.x + VB.w / 2 - v.cx * v.k, ty = VB.y + VB.h / 2 - v.cy * v.k;
+    st.vp.setAttribute('transform', 'translate(' + tx.toFixed(2) + ' ' + ty.toFixed(2) + ') scale(' + v.k.toFixed(4) + ')');
+    st.wrap.classList.toggle('mapview--zoomed', v.k > 1.01);
+    if (st.btnIn) st.btnIn.disabled = v.k >= MAX_K - 0.001;
+    if (st.btnOut) st.btnOut.disabled = v.k <= 1.001;
+    sizeTargets();
+  }
+
+  function setView(k, cx, cy, animate) {
+    if (!st) return;
+    var s = st, to = clampView({ k: k, cx: cx, cy: cy });
+    if (s.tween) { cancelAnimationFrame(s.tween); s.tween = null; }
+    if (!animate || reducedMotion() || typeof requestAnimationFrame !== 'function') {
+      s.view = to; applyView(); return;
+    }
+    var from = { k: s.view.k, cx: s.view.cx, cy: s.view.cy }, t0 = null, D = 240;
+    function step(ts) {
+      if (st !== s) return;
+      if (t0 === null) t0 = ts;
+      var t = clamp((ts - t0) / D, 0, 1), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      s.view = { k: from.k + (to.k - from.k) * e, cx: from.cx + (to.cx - from.cx) * e, cy: from.cy + (to.cy - from.cy) * e };
+      applyView();
+      if (t < 1) s.tween = requestAnimationFrame(step); else s.tween = null;
+    }
+    s.tween = requestAnimationFrame(step);
+  }
+
+  function zoomBy(f, wx, wy) {
+    if (!st) return;
+    var v = st.view, k2 = clamp(v.k * f, 1, MAX_K);
+    if (wx === undefined) { setView(k2, v.cx, v.cy, true); return; }
+    // keep the world point (wx, wy) under the pointer
+    var cx = wx - (wx - v.cx) * (v.k / k2), cy = wy - (wy - v.cy) * (v.k / k2);
+    setView(k2, cx, cy, false);
+  }
+
+  // screen pixels per SVG unit before the zoom transform
+  function baseScale() {
+    if (!st) return 1;
+    var r = st.svg.getBoundingClientRect();
+    if (!r.width || !r.height) return 1;
+    return Math.min(r.width / VB.w, r.height / VB.h);
+  }
+  // half extents of what is visible, in world units
+  function visibleHalf() {
+    var r = st.svg.getBoundingClientRect(), b = baseScale() * st.view.k;
+    if (!r.width || !r.height) return { hw: VB.w / (2 * st.view.k), hh: VB.h / (2 * st.view.k) };
+    return { hw: Math.min(r.width / (2 * b), VB.w / 2), hh: Math.min(r.height / (2 * b), VB.h / 2) };
+  }
+  function clientToWorld(cx, cy) {
+    var r = st.svg.getBoundingClientRect(), b = baseScale() * st.view.k;
+    return [st.view.cx + (cx - (r.left + r.width / 2)) / b, st.view.cy + (cy - (r.top + r.height / 2)) / b];
+  }
+
+  function isVisible(x, y, pad) {
+    var h = visibleHalf(), v = st.view;
+    return Math.abs(x - v.cx) <= h.hw - pad && Math.abs(y - v.cy) <= h.hh - pad;
+  }
+
+  function ensureVisible(points, pad) {
+    if (!st || !points.length) return;
+    pad = pad || 50;
+    var all = points.every(function (p) { return isVisible(p[0], p[1], Math.min(pad, 40 / st.view.k + 10)); });
+    if (all) return;
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    points.forEach(function (p) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); });
+    var r = st.svg.getBoundingClientRect(), b = baseScale();
+    var vw = r.width ? r.width / b : VB.w, vh = r.height ? r.height / b : VB.h;
+    var kFit = Math.min(vw / (x1 - x0 + 2 * pad), vh / (y1 - y0 + 2 * pad));
+    var k = clamp(Math.min(st.view.k, kFit), 1, MAX_K);
+    setView(k, (x0 + x1) / 2, (y0 + y1) / 2, true);
+  }
+
+  function onResize() {
+    if (!st) return;
+    var w = st.wrap.clientWidth;
+    if (!w) return;
+    st.wrap.classList.toggle('mapview--narrow', w < 560);
+    if (!st.homed) {
+      st.homed = true;
+      if (!st.userMoved) {
+        // on small screens start zoomed in around the start station so that labels are readable
+        var b = baseScale(), k0 = clamp(0.78 / b, 1, 2.8);
+        var home = st.model.nodes[st.data.start];
+        if (k0 > 1.05 && home) st.view = { k: k0, cx: home.x, cy: home.y - 30 };
+      }
+    }
+    applyView();
+  }
+
+  function bindPanZoom(s) {
+    var svg = s.svg, ptrs = {}, drag = null, pinch = null;
+    function count() { return Object.keys(ptrs).length; }
+
+    function down(ev) {
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      ptrs[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+      if (count() === 1) {
+        drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, cx: s.view.cx, cy: s.view.cy, moved: false };
+        s.dragged = false;
+      } else if (count() === 2) {
+        var ids = Object.keys(ptrs), a = ptrs[ids[0]], b = ptrs[ids[1]];
+        pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, k: s.view.k };
+        drag = null; s.dragged = true;
+      }
+    }
+    function move(ev) {
+      if (!ptrs[ev.pointerId]) return;
+      ptrs[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+      if (pinch && count() >= 2) {
+        var ids = Object.keys(ptrs), a = ptrs[ids[0]], b = ptrs[ids[1]];
+        var d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+        var mid = clientToWorld((a.x + b.x) / 2, (a.y + b.y) / 2);
+        var k2 = clamp(pinch.k * d / pinch.d, 1, MAX_K), v = s.view;
+        s.userMoved = true;
+        setView(k2, mid[0] - (mid[0] - v.cx) * (v.k / k2), mid[1] - (mid[1] - v.cy) * (v.k / k2), false);
+        ev.preventDefault();
+        return;
+      }
+      if (!drag || drag.id !== ev.pointerId) return;
+      var dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+      if (!drag.moved) {
+        if (Math.hypot(dx, dy) < 6) return;
+        if (s.view.k <= 1.01) { drag = null; return; }   // nothing to pan when the whole map shows
+        drag.moved = true; s.dragged = true; s.userMoved = true;
+        s.wrap.classList.add('mapview--dragging');
+        try { svg.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
+      }
+      var b2 = baseScale() * s.view.k;
+      setView(s.view.k, drag.cx - dx / b2, drag.cy - dy / b2, false);
+      ev.preventDefault();
+    }
+    function up(ev) {
+      delete ptrs[ev.pointerId];
+      if (count() < 2) pinch = null;
+      if (drag && drag.id === ev.pointerId) {
+        try { svg.releasePointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
+        drag = null;
+      }
+      s.wrap.classList.remove('mapview--dragging');
+      // let the click that follows a drag be swallowed, then forget it
+      setTimeout(function () { s.dragged = false; }, 0);
+    }
+    function clickCapture(ev) {
+      if (s.dragged) { ev.stopPropagation(); ev.preventDefault(); }
+    }
+    function wheel(ev) {
+      if (!(ev.ctrlKey || ev.metaKey)) return;   // plain wheel keeps scrolling the page
+      ev.preventDefault();
+      var w = clientToWorld(ev.clientX, ev.clientY);
+      s.userMoved = true;
+      zoomBy(Math.exp(-ev.deltaY * 0.01), w[0], w[1]);
+    }
+    function dbl(ev) {
+      if (ev.target && ev.target.closest && ev.target.closest('.mv-target, .mv-museum')) return;
+      var w = clientToWorld(ev.clientX, ev.clientY);
+      s.userMoved = true;
+      var k2 = clamp(s.view.k * 1.6, 1, MAX_K), v = s.view;
+      setView(k2, w[0] - (w[0] - v.cx) * (v.k / k2), w[1] - (w[1] - v.cy) * (v.k / k2), true);
+    }
+    svg.addEventListener('pointerdown', down);
+    svg.addEventListener('pointermove', move);
+    svg.addEventListener('pointerup', up);
+    svg.addEventListener('pointercancel', up);
+    svg.addEventListener('click', clickCapture, true);
+    svg.addEventListener('wheel', wheel, { passive: false });
+    svg.addEventListener('dblclick', dbl);
+
+    var ro = null;
+    if (typeof ResizeObserver === 'function') {
+      ro = new ResizeObserver(function () { onResize(); });
+      ro.observe(s.wrap);
+      s.cleanup.push(function () { ro.disconnect(); });
+    }
+    var onWin = function () { onResize(); };
+    root.addEventListener('resize', onWin);
+    s.cleanup.push(function () { root.removeEventListener('resize', onWin); });
+  }
+
+  /* ---------- tokens ---------- */
+
+  function initialOf(name) {
+    var t = String(name === undefined || name === null ? '' : name).trim();
+    return t ? Array.from(t)[0].toUpperCase() : '?';
+  }
+
+  function clusterOffsets(n) {
+    if (n <= 1) return [[0, 0]];
+    if (n === 2) return [[-10, 0], [10, 0]];
+    var R = Math.max(11.5, 10.5 / Math.sin(Math.PI / n)), out = [];
+    for (var i = 0; i < n; i++) {
+      var a = -Math.PI / 2 + i * 2 * Math.PI / n;
+      out.push([R * Math.cos(a), R * Math.sin(a)]);
+    }
+    return out;
+  }
+
+  function setPlayers(players) {
+    if (!st) return;
+    var s = st, seen = {};
+    s.players = (players || []).map(function (p) { return { id: p.id, name: p.name, color: p.color, station: p.station }; });
+    s.players.forEach(function (p) {
+      seen[p.id] = true;
+      var tk = s.tokens[p.id];
+      if (!tk) {
+        var g = el('g', { 'class': 'mv-token' }, s.gTokens);
+        el('circle', { 'class': 'mv-token-halo', r: 15.5 }, g);
+        el('circle', { 'class': 'mv-token-ring', r: 12.5 }, g);
+        var body = el('circle', { 'class': 'mv-token-body', r: 9.5 }, g);
+        var tx = el('text', { 'class': 'mv-token-text', y: 4 }, g);
+        tk = s.tokens[p.id] = { g: g, body: body, text: tx, x: null, y: null };
+      }
+      tk.body.setAttribute('fill', p.color || '#555');
+      tk.text.textContent = initialOf(p.name);
+    });
+    Object.keys(s.tokens).forEach(function (id) {
+      if (!seen[id]) {
+        if (s.anims[id] && s.anims[id].finish) s.anims[id].finish();
+        var g = s.tokens[id].g;
+        if (g.parentNode) g.parentNode.removeChild(g);
+        delete s.tokens[id];
+      }
+    });
+    layoutTokens();
+    paintActive();
+  }
+
+  function placeToken(tk, x, y) {
+    tk.x = x; tk.y = y;
+    tk.g.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')');
+  }
+
+  function layoutTokens() {
+    if (!st) return;
+    var s = st, groups = {};
+    s.players.forEach(function (p) {
+      if (!s.model.nodes[p.station]) return;
+      (groups[p.station] = groups[p.station] || []).push(p);
+    });
+    Object.keys(groups).forEach(function (sid) {
+      var n = s.model.nodes[sid], list = groups[sid], off = clusterOffsets(list.length);
+      list.forEach(function (p, i) {
+        var tk = s.tokens[p.id];
+        if (!tk || s.anims[p.id]) return;
+        placeToken(tk, n.x + off[i][0], n.y + off[i][1]);
+      });
+    });
+  }
+
+  function paintActive() {
+    if (!st) return;
+    var s = st;
+    Object.keys(s.tokens).forEach(function (id) {
+      var on = s.active !== null && String(s.active) === String(id);
+      s.tokens[id].g.classList.toggle('mv-active', on);
+      if (on) s.gTokens.appendChild(s.tokens[id].g);   // active token on top
+    });
+  }
+
+  function findPlayer(id) {
+    if (!st) return null;
+    for (var i = 0; i < st.players.length; i++) if (String(st.players[i].id) === String(id)) return st.players[i];
+    return null;
+  }
+
+  function setActive(playerId) {
+    if (!st) return;
+    st.active = (playerId === undefined) ? null : playerId;
+    paintActive();
+    var p = findPlayer(playerId), n = p && st.model.nodes[p.station];
+    if (n && st.view.k > 1.01 && !st.anims[p.id]) ensureVisible([[n.x, n.y]], 70);
+  }
+
+  function animateMove(playerId, path) {
+    if (!st) return Promise.resolve();
+    var s = st, p = findPlayer(playerId), tk = p && s.tokens[p.id];
+    var stops = (path || []).filter(function (id) { return !!s.model.nodes[id]; });
+    if (!p || !tk || !stops.length) return Promise.resolve();
+    if (s.anims[p.id] && s.anims[p.id].finish) s.anims[p.id].finish();
+    var last = stops[stops.length - 1];
+
+    if (reducedMotion() || typeof requestAnimationFrame !== 'function') {
+      p.station = last; layoutTokens();
+      if (s.view.k > 1.01) ensureVisible([[s.model.nodes[last].x, s.model.nodes[last].y]], 70);
+      return Promise.resolve();
+    }
+
+    return new Promise(function (resolve) {
+      var done = false, raf = null, timer = null;
+      var pts = [[tk.x === null ? s.model.nodes[stops[0]].x : tk.x, tk.y === null ? s.model.nodes[stops[0]].y : tk.y]];
+      stops.forEach(function (id) { pts.push([s.model.nodes[id].x, s.model.nodes[id].y]); });
+      var total = stops.length * HOP_MS, t0 = null;
+      s.gTokens.appendChild(tk.g);
+      if (s.view.k > 1.01) ensureVisible(pts, 70);
+
+      function finish() {
+        if (done) return;
+        done = true;
+        if (raf) cancelAnimationFrame(raf);
+        if (timer) clearTimeout(timer);
+        delete s.anims[p.id];
+        p.station = last;
+        if (st === s) { layoutTokens(); paintActive(); }
+        resolve();
+      }
+      function step(ts) {
+        if (done) return;
+        if (t0 === null) t0 = ts;
+        var el2 = ts - t0;
+        if (el2 >= total) { finish(); return; }
+        var i = Math.floor(el2 / HOP_MS), t = (el2 - i * HOP_MS) / HOP_MS;
+        var e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        var a = pts[i], b = pts[i + 1];
+        var lift = Math.sin(Math.PI * t) * 7;          // a little hop
+        placeToken(tk, a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e - lift);
+        raf = requestAnimationFrame(step);
+      }
+      s.anims[p.id] = { finish: finish };
+      raf = requestAnimationFrame(step);
+      // safety net: frames stop in a hidden tab, the game must not hang
+      timer = setTimeout(finish, total + 700);
+    });
+  }
+
+  /* ---------- stock ---------- */
+
+  function setStock(counts) {
+    if (!st || !counts) return;
+    Object.keys(counts).forEach(function (code) {
+      if (!st.museumEls[code]) return;
+      var v = counts[code];
+      if (v && typeof v === 'object' && typeof v.length === 'number') v = v.length;   // tolerate arrays of treasures
+      st.stock[code] = Math.max(0, Number(v) || 0);
+      paintMuseum(st, code);
+    });
+  }
+
+  /* ---------- destinations ---------- */
+
+  function targetRadius() {
+    if (!st) return 23;
+    var px = baseScale() * st.view.k;          // screen pixels per world unit
+    return clamp(23 / (px || 1), 23, 60);
+  }
+  function sizeTargets() {
+    if (!st || !st.picking) return;
+    var r = targetRadius();
+    st.picking.hits.forEach(function (c) { c.setAttribute('r', r.toFixed(1)); });
+  }
+
+  function clearDestinations() {
+    if (!st) return;
+    var s = st;
+    [s.gRoutes, s.gTargets].forEach(function (g) { while (g.firstChild) g.removeChild(g.firstChild); });
+    s.picking = null;
+    s.wrap.classList.remove('mapview--picking');
+    Object.keys(s.labelEls).forEach(function (id) { s.labelEls[id].classList.remove('mv-dest'); });
+  }
+
+  function showDestinations(dests, onPick) {
+    if (!st) return;
+    clearDestinations();
+    var s = st, m = s.model;
+    dests = dests || [];
+    if (!dests.length) return;
+    var actor = findPlayer(s.active), origin = actor && m.nodes[actor.station] ? actor.station : null;
+    s.picking = { hits: [] };
+    s.wrap.classList.add('mapview--picking');
+
+    // draw every stretch of track once, however many candidate paths share it
+    var seen = {}, stretches = [], focus = [];
+    if (origin) focus.push([m.nodes[origin].x, m.nodes[origin].y]);
+    dests.forEach(function (d) {
+      var prev = origin;
+      (d.path || []).forEach(function (id) {
+        if (prev && m.nodes[id] && !seen[prev + '|' + id] && !seen[id + '|' + prev]) {
+          seen[prev + '|' + id] = true;
+          var g = m.pairGeom(prev, id);
+          if (g) stretches.push(g);
+        }
+        if (m.nodes[id]) prev = id;
+      });
+    });
+    stretches.forEach(function (g) { el('polyline', { 'class': 'mv-route-edge', points: pointsAttr(g) }, s.gRoutes); });
+    stretches.forEach(function (g) { el('polyline', { 'class': 'mv-route', points: pointsAttr(g) }, s.gRoutes); });
+
+    var r = targetRadius(), picked = false;
+    dests.forEach(function (d, i) {
+      var n = m.nodes[d.station];
+      if (!n) return;
+      focus.push([n.x, n.y]);
+      if (s.labelEls[d.station]) s.labelEls[d.station].classList.add('mv-dest');
+      var museum = null;
+      if (d.museum) (s.data.museums || []).forEach(function (mu) { if (mu.code === d.museum) museum = mu; });
+      if (!museum && n.museum) museum = n.museum;
+      var label = 'Move to ' + n.name + (museum ? ', ' + museum.name : '') + (d.stoppedEarly ? ' (end of the line)' : '');
+      var g = el('g', { 'class': 'mv-target', role: 'button', tabindex: '0', 'aria-label': label }, s.gTargets);
+      g.setAttribute('data-station', d.station);
+      el('title', null, g).textContent = label;
+      s.picking.hits.push(el('circle', { 'class': 'mv-target-hit', cx: n.x, cy: n.y, r: r.toFixed(1) }, g));
+      el('circle', { 'class': 'mv-target-pulse', cx: n.x, cy: n.y, r: 21 }, g);
+      el('circle', { 'class': 'mv-target-fill', cx: n.x, cy: n.y, r: 21 }, g);
+      el('circle', { 'class': 'mv-target-edge', cx: n.x, cy: n.y, r: 21 }, g);
+      el('circle', { 'class': 'mv-target-ring', cx: n.x, cy: n.y, r: 21 }, g);
+      activate(g, function (ev) {
+        if (picked || s.dragged) return;
+        picked = true;
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        if (st === s) clearDestinations();
+        if (typeof onPick === 'function') onPick(i);
+      });
+      g.addEventListener('focus', function () {
+        if (st === s && s.view.k > 1.01 && !isVisible(n.x, n.y, 30)) setView(s.view.k, n.x, n.y, true);
+      });
+    });
+    ensureVisible(focus, 60);
+  }
+
+  /* ---------- misc ---------- */
+
+  function focusStation(stationId) {
+    if (!st) return;
+    var n = st.model.nodes[stationId];
+    if (!n) return;
+    if (st.view.k > 1.01) ensureVisible([[n.x, n.y]], 80);
+    while (st.gPing.firstChild) st.gPing.removeChild(st.gPing.firstChild);
+    if (reducedMotion()) return;
+    var s = st, c = el('circle', { 'class': 'mv-ping', cx: n.x, cy: n.y, r: 16 }, st.gPing);
+    setTimeout(function () { if (c.parentNode && st === s) c.parentNode.removeChild(c); }, 2200);
+  }
+
+  function onMuseumClick(fn) { museumCb = typeof fn === 'function' ? fn : null; }
+
+  var api = {
+    mount: mount,
+    setPlayers: setPlayers,
+    setStock: setStock,
+    setActive: setActive,
+    showDestinations: showDestinations,
+    clearDestinations: clearDestinations,
+    animateMove: animateMove,
+    focusStation: focusStation,
+    onMuseumClick: onMuseumClick
+  };
+
+  root.MapView = api;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+      MapView: api, VB: VB, LAYOUT: LAYOUT, ROUTES: ROUTES, MUSEUM_SHORT: MUSEUM_SHORT,
+      PLACE_NAMES: PLACE_NAMES, START_TAG: START_TAG, PARK: PARK, buildModel: buildModel, estWidth: estWidth
+    };
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Museum Line: ui.js
+   Everything around the board. Talks to window.Engine and window.MapView
+   exactly as described in CONTRACT.md. No persistence the game depends on. */
+(function () {
+  'use strict';
+
+  var COLORS = [
+    { hex: '#EE352E', name: 'Red' },
+    { hex: '#0039A6', name: 'Blue' },
+    { hex: '#00933C', name: 'Green' },
+    { hex: '#FF6319', name: 'Orange' },
+    { hex: '#B933AD', name: 'Purple' },
+    { hex: '#996633', name: 'Brown' }
+  ];
+  var MIN_PLAYERS = 2, MAX_PLAYERS = 6, MIN_ROUNDS = 5, MAX_ROUNDS = 60;
+  var STORE_KEY = 'museumLine.players';
+
+  var DATA = null;
+  var Engine = null;
+  var state = null;        // the Engine state for the game in progress
+  var busy = false;        // true while a die or token animation is running
+  var picking = false;     // true while the map is offering destinations
+  var museumHooked = false;
+  var toastTimer = null;
+  var activeModal = null;
+
+  var museumByCode = {}, museumByStation = {}, stationById = {};
+
+  var setup = { count: 2, rounds: 30, players: [] };
+
+  var el = {};
+
+  /* ------------------------------------------------------------------ helpers */
+
+  function $(id) { return document.getElementById(id); }
+
+  function h(tag, attrs) {
+    var node = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        var v = attrs[k];
+        if (v === null || v === undefined || v === false) return;
+        if (k === 'class') node.className = v;
+        else if (k === 'text') node.textContent = v;
+        else if (k === 'style') Object.keys(v).forEach(function (p) {
+          if (p.indexOf('--') === 0) node.style.setProperty(p, v[p]); else node.style[p] = v[p];
+        });
+        else if (k.indexOf('on') === 0 && typeof v === 'function') node.addEventListener(k.slice(2), v);
+        else node.setAttribute(k, v === true ? '' : String(v));
+      });
+    }
+    for (var i = 2; i < arguments.length; i++) append(node, arguments[i]);
+    return node;
+  }
+
+  function append(node, child) {
+    if (child === null || child === undefined || child === false) return;
+    if (Array.isArray(child)) { child.forEach(function (c) { append(node, c); }); return; }
+    node.appendChild(typeof child === 'string' || typeof child === 'number'
+      ? document.createTextNode(String(child)) : child);
+  }
+
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+  function reducedMotion() {
+    try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+    catch (e) { return false; }
+  }
+
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+
+  function listNames(names) {
+    if (names.length <= 1) return names.join('');
+    if (names.length === 2) return names[0] + ' and ' + names[1];
+    return names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+  }
+
+  function initial(name) {
+    var s = String(name || '').trim();
+    return s ? s.charAt(0).toUpperCase() : '?';
+  }
+
+  function bullet(player, sizeClass) {
+    return h('span', {
+      class: 'bullet' + (sizeClass ? ' ' + sizeClass : ''),
+      'aria-hidden': 'true',
+      style: { background: player.color },
+      text: initial(player.name)
+    });
+  }
+
+  function stationName(id) { return stationById[id] ? stationById[id].name : String(id); }
+
+  /* A treasure's museum field should be a code; accept a museum name as well. */
+  function findMuseum(key) {
+    if (museumByCode[key]) return museumByCode[key];
+    for (var c in museumByCode) if (museumByCode[c].name === key) return museumByCode[c];
+    return null;
+  }
+
+  function current() { return state.players[state.current]; }
+
+  function playerById(id) {
+    for (var i = 0; i < state.players.length; i++) if (state.players[i].id === id) return state.players[i];
+    return null;
+  }
+
+  function stockCount(code) {
+    var s = state && state.stock ? state.stock[code] : null;
+    return Array.isArray(s) ? s.length : 0;
+  }
+
+  function stockCounts() {
+    var out = {};
+    DATA.museums.forEach(function (m) { out[m.code] = stockCount(m.code); });
+    return out;
+  }
+
+  function totalStock() {
+    return DATA.museums.reduce(function (sum, m) { return sum + stockCount(m.code); }, 0);
+  }
+
+  function announce(text) {
+    if (!el.live) return;
+    el.live.textContent = '';
+    setTimeout(function () { el.live.textContent = text; }, 40);
+  }
+
+  /* Call into the board without letting a board problem stop the game. */
+  function board(method) {
+    var mv = window.MapView;
+    if (!mv || typeof mv[method] !== 'function') return undefined;
+    try { return mv[method].apply(mv, Array.prototype.slice.call(arguments, 1)); }
+    catch (e) { if (window.console) console.error('MapView.' + method, e); return undefined; }
+  }
+
+  function syncBoard() {
+    board('setPlayers', state.players.map(function (p) {
+      return { id: p.id, name: p.name, color: p.color, station: p.station };
+    }));
+    board('setStock', stockCounts());
+    if (state.phase !== 'over') board('setActive', current().id);
+  }
+
+  /* -------------------------------------------------------------------- toast */
+
+  function toast(text) {
+    clearTimeout(toastTimer);
+    el.toast.textContent = text;
+    el.toast.hidden = false;
+    toastTimer = setTimeout(function () { el.toast.hidden = true; }, 4200);
+  }
+
+  /* ------------------------------------------------------------------- dialogs */
+
+  function focusables(root) {
+    return Array.prototype.filter.call(
+      root.querySelectorAll('button, [href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])'),
+      function (n) { return !n.disabled && n.offsetParent !== null; });
+  }
+
+  /* opts: { title, eyebrow, body, actions, size, drawer, onClose, focus }
+     Returns { close }. Escape, the close button and the backdrop all close it. */
+  function openModal(opts) {
+    if (activeModal) activeModal.close(true);
+
+    var returnFocus = document.activeElement;
+    var titleId = 'modal-title-' + Date.now();
+    var closed = false;
+
+    var closeBtn = h('button', { type: 'button', class: 'modal-close', 'aria-label': 'Close' });
+    var head = h('div', { class: 'modal-head' },
+      h('div', { class: 'modal-headtext' },
+        opts.eyebrow ? h('p', { class: 'eyebrow', text: opts.eyebrow }) : null,
+        h('h2', { id: titleId, text: opts.title })),
+      closeBtn);
+    var body = h('div', { class: 'modal-body', tabindex: '-1' }, opts.body);
+    var foot = opts.actions && opts.actions.length ? h('div', { class: 'modal-foot' }, opts.actions) : null;
+    var dialog = h('div', {
+      class: 'modal' + (opts.size ? ' modal-' + opts.size : ''),
+      role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId
+    }, head, body, foot);
+    var backdrop = h('div', { class: 'modal-backdrop' + (opts.drawer ? ' is-drawer' : '') }, dialog);
+
+    function close(silent) {
+      if (closed) return;
+      closed = true;
+      document.removeEventListener('keydown', onKey, true);
+      if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+      if (activeModal === api) activeModal = null;
+      if (!activeModal) el.app.inert = false;
+      if (silent !== true) {
+        if (returnFocus && document.contains(returnFocus) && typeof returnFocus.focus === 'function') {
+          try { returnFocus.focus(); } catch (e) { /* ignore */ }
+        }
+        if (typeof opts.onClose === 'function') opts.onClose();
+      }
+    }
+
+    function onKey(e) {
+      if (e.key === 'Escape' || e.key === 'Esc') {
+        e.preventDefault(); e.stopPropagation();
+        close();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      var items = focusables(dialog);
+      if (!items.length) { e.preventDefault(); return; }
+      var first = items[0], last = items[items.length - 1];
+      var inside = dialog.contains(document.activeElement);
+      if (e.shiftKey && (!inside || document.activeElement === first)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (!inside || document.activeElement === last)) { e.preventDefault(); first.focus(); }
+    }
+
+    closeBtn.addEventListener('click', function () { close(); });
+    backdrop.addEventListener('mousedown', function (e) { if (e.target === backdrop) close(); });
+    document.addEventListener('keydown', onKey, true);
+
+    var api = { close: close, dialog: dialog };
+    activeModal = api;
+    el.app.inert = true;
+    el.modalRoot.appendChild(backdrop);
+
+    var target = opts.focus || (foot ? foot.querySelector('.btn-accent, .btn-primary, .btn') : null) || closeBtn;
+    try { target.focus(); } catch (e) { /* ignore */ }
+    return api;
+  }
+
+  /* -------------------------------------------------------------------- setup */
+
+  function defaultName(i) { return 'Player ' + (i + 1); }
+
+  function initSetup() {
+    var rounds = parseInt(DATA.rules && DATA.rules.rounds, 10);
+    setup.rounds = clampRounds(isNaN(rounds) ? 30 : rounds);
+    setup.players = COLORS.map(function (c, i) { return { name: defaultName(i), color: c.hex }; });
+
+    // Optional: remember names and colors. Nothing depends on this.
+    try {
+      var saved = JSON.parse(window.localStorage.getItem(STORE_KEY) || 'null');
+      if (saved && Array.isArray(saved.players)) {
+        var used = {};
+        saved.players.slice(0, MAX_PLAYERS).forEach(function (p, i) {
+          if (p && typeof p.name === 'string' && p.name.trim()) setup.players[i].name = p.name.slice(0, 16);
+        });
+        var colors = saved.players.map(function (p) { return p && p.color; });
+        var valid = colors.length === MAX_PLAYERS && colors.every(function (c) {
+          var ok = COLORS.some(function (k) { return k.hex === c; }) && !used[c];
+          used[c] = true;
+          return ok;
+        });
+        if (valid) colors.forEach(function (c, i) { setup.players[i].color = c; });
+        if (saved.count >= MIN_PLAYERS && saved.count <= MAX_PLAYERS) setup.count = saved.count | 0;
+      }
+    } catch (e) { /* storage is optional */ }
+  }
+
+  function saveSetup() {
+    try {
+      window.localStorage.setItem(STORE_KEY, JSON.stringify({
+        count: setup.count,
+        players: setup.players.map(function (p) { return { name: p.name, color: p.color }; })
+      }));
+    } catch (e) { /* storage is optional */ }
+  }
+
+  function clampRounds(n) { return Math.max(MIN_ROUNDS, Math.min(MAX_ROUNDS, n)); }
+
+  function renderCountPicker() {
+    clear(el.countPicker);
+    for (var n = MIN_PLAYERS; n <= MAX_PLAYERS; n++) {
+      (function (n) {
+        el.countPicker.appendChild(h('button', {
+          type: 'button', class: 'count-btn',
+          'aria-pressed': String(setup.count === n),
+          'aria-label': n + ' players',
+          text: String(n),
+          onclick: function () {
+            setup.count = n;
+            renderCountPicker();
+            renderPlayerRows();
+            var pressed = el.countPicker.querySelector('[aria-pressed="true"]');
+            if (pressed) pressed.focus();
+          }
+        }));
+      })(n);
+    }
+  }
+
+  function renderPlayerRows(focusSwatch) {
+    clear(el.playerRows);
+    for (var i = 0; i < setup.count; i++) el.playerRows.appendChild(playerRow(i));
+    if (focusSwatch) {
+      var again = el.playerRows.querySelector('[data-swatch="' + focusSwatch + '"]');
+      if (again) again.focus();
+    }
+  }
+
+  function playerRow(i) {
+    var p = setup.players[i];
+    var mark = h('span', { class: 'bullet', 'aria-hidden': 'true', style: { background: p.color }, text: initial(p.name || defaultName(i)) });
+    var input = h('input', {
+      class: 'name-input', type: 'text', maxlength: '16', autocomplete: 'off', spellcheck: 'false',
+      'aria-label': 'Name of player ' + (i + 1), placeholder: defaultName(i)
+    });
+    input.value = p.name;
+    input.addEventListener('input', function () {
+      p.name = input.value;
+      mark.textContent = initial(input.value || defaultName(i));
+    });
+    input.addEventListener('focus', function () { try { input.select(); } catch (e) { /* ignore */ } });
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); el.startBtn.focus(); } });
+
+    var swatches = h('div', { class: 'swatches', role: 'group', 'aria-label': 'Color for player ' + (i + 1) });
+    COLORS.forEach(function (c) {
+      var holder = -1;
+      for (var j = 0; j < setup.count; j++) if (j !== i && setup.players[j].color === c.hex) holder = j;
+      var label = c.name + (holder >= 0 ? ' (swap with player ' + (holder + 1) + ')' : '');
+      swatches.appendChild(h('button', {
+        type: 'button',
+        class: 'swatch' + (holder >= 0 ? ' is-taken' : ''),
+        'aria-pressed': String(p.color === c.hex),
+        'aria-label': label, title: label,
+        'data-swatch': i + ':' + c.hex,
+        style: { '--c': c.hex },
+        onclick: function () { pickColor(i, c.hex); }
+      }, h('i')));
+    });
+
+    return h('li', { class: 'player-row' }, mark, input, swatches);
+  }
+
+  /* No two players may share a color: choosing a color someone else holds swaps with them. */
+  function pickColor(i, hex) {
+    var p = setup.players[i];
+    if (p.color === hex) return;
+    var other = null;
+    setup.players.forEach(function (q, j) { if (j !== i && q.color === hex) other = j; });
+    if (other !== null) setup.players[other].color = p.color;
+    p.color = hex;
+    renderPlayerRows(i + ':' + hex);
+    if (other !== null && other < setup.count) {
+      announce('Colors swapped with player ' + (other + 1) + '.');
+    }
+  }
+
+  function setRounds(n) {
+    setup.rounds = clampRounds(n);
+    el.roundsInput.value = String(setup.rounds);
+    el.roundsLess.disabled = setup.rounds <= MIN_ROUNDS;
+    el.roundsMore.disabled = setup.rounds >= MAX_ROUNDS;
+  }
+
+  function readRoundsInput() {
+    var n = parseInt(el.roundsInput.value, 10);
+    setRounds(isNaN(n) ? setup.rounds : n);
+  }
+
+  function showSetup() {
+    state = null; busy = false; picking = false;
+    clearTimeout(toastTimer);
+    el.toast.hidden = true;
+    board('clearDestinations');
+    el.app.setAttribute('data-screen', 'setup');
+    el.play.hidden = true;
+    el.setup.hidden = false;
+    el.roundLabel.hidden = true;
+    el.restartBtn.hidden = true;
+    el.setupNote.hidden = true;
+    renderCountPicker();
+    renderPlayerRows();
+    setRounds(setup.rounds);
+    el.setup.scrollTop = 0;
+  }
+
+  function startGame() {
+    readRoundsInput();
+    var players = [];
+    for (var i = 0; i < setup.count; i++) {
+      var name = String(setup.players[i].name || '').replace(/\s+/g, ' ').trim().slice(0, 16) || defaultName(i);
+      setup.players[i].name = name;
+      players.push({ name: name, color: setup.players[i].color });
+    }
+    saveSetup();
+
+    try {
+      state = Engine.createGame(DATA, { players: players, rounds: setup.rounds });
+    } catch (e) {
+      if (window.console) console.error(e);
+      el.setupNote.textContent = 'The game could not start. Please reload the page and try again.';
+      el.setupNote.hidden = false;
+      return;
+    }
+
+    busy = false; picking = false;
+    el.app.setAttribute('data-screen', 'play');
+    el.setup.hidden = true;
+    el.play.hidden = false;
+    el.roundLabel.hidden = false;
+    el.restartBtn.hidden = false;
+    el.turnLast.hidden = true;
+    el.turnLast.textContent = '';
+
+    board('mount', el.map, DATA);
+    if (!museumHooked) {
+      board('onMuseumClick', function (code) { showMuseum(code); });
+      museumHooked = true;
+    }
+    board('clearDestinations');
+
+    render();
+    announceTurn();
+    focusPrimary();
+  }
+
+  /* --------------------------------------------------------------------- die */
+
+  function setDie(face, label) {
+    el.die.setAttribute('data-face', String(face || 0));
+    el.die.setAttribute('aria-label', label || (face ? 'Die showing ' + face : 'Die, not rolled yet'));
+  }
+
+  function animateDie(value) {
+    value = Math.max(1, Math.min(6, value | 0));
+    if (reducedMotion()) { setDie(value); return Promise.resolve(); }
+    return new Promise(function (resolve) {
+      var ticks = 0, face = 0;
+      el.die.classList.remove('is-landed');
+      el.die.classList.add('is-rolling');
+      var timer = setInterval(function () {
+        var next;
+        do { next = 1 + Math.floor(Math.random() * 6); } while (next === face);
+        face = next;
+        setDie(face, 'Rolling');
+        if (++ticks >= 9) {
+          clearInterval(timer);
+          el.die.classList.remove('is-rolling');
+          setDie(value);
+          void el.die.offsetWidth;
+          el.die.classList.add('is-landed');
+          setTimeout(resolve, 320);
+        }
+      }, 80);
+    });
+  }
+
+  /* ------------------------------------------------------------------ render */
+
+  function render() {
+    if (!state) return;
+    var over = state.phase === 'over';
+    el.roundNow.textContent = String(Math.min(state.round, state.maxRounds));
+    el.roundMax.textContent = String(state.maxRounds);
+    renderTurn();
+    renderScores();
+    syncBoard();
+    if (!over && state.phase !== 'choose') hideDestList();
+  }
+
+  function museumAt(player) { return museumByStation[player.station] || null; }
+
+  function renderTurn() {
+    var over = state.phase === 'over';
+    var p = current();
+    clear(el.turnActions);
+    el.turnCard.classList.toggle('is-over', over);
+
+    if (over) {
+      el.turnCard.style.setProperty('--turn-color', '#141414');
+      el.turnBullet.style.background = '#141414';
+      el.turnBullet.textContent = '';
+      el.turnEyebrow.textContent = 'Final stop';
+      el.turnName.textContent = 'Game over';
+      el.turnWhere.textContent = winnerLine();
+      el.turnPrompt.textContent = 'Thanks for riding the Museum Line.';
+      setDie(0, 'Die');
+      el.turnActions.appendChild(h('button', { type: 'button', class: 'btn btn-accent', text: 'See the results', onclick: showGameOver }));
+      el.turnActions.appendChild(h('button', { type: 'button', class: 'btn', text: 'Play again', onclick: showSetup }));
+      return;
+    }
+
+    var here = museumAt(p);
+    el.turnCard.style.setProperty('--turn-color', p.color);
+    el.turnBullet.style.background = p.color;
+    el.turnBullet.textContent = initial(p.name);
+    el.turnEyebrow.textContent = 'Now playing';
+    el.turnName.textContent = p.name;
+    el.turnWhere.textContent = 'At ' + (here ? here.name : stationName(p.station));
+
+    if (state.phase === 'roll') {
+      var opts = Engine.turnOptions(state) || {};
+      setDie(0);
+      el.turnActions.appendChild(h('button', { type: 'button', class: 'btn btn-primary', id: 'roll-move-btn', text: 'Roll to move', onclick: doRollMove }));
+      if (opts.canCollect) {
+        el.turnActions.appendChild(h('button', { type: 'button', class: 'btn btn-accent', id: 'roll-collect-btn', text: 'Roll to collect', onclick: doRollCollect }));
+        el.turnPrompt.textContent = 'Roll to move on, or stay and roll to collect more here.';
+      } else {
+        el.turnPrompt.textContent = 'Roll the die to ride the subway.';
+      }
+    } else if (state.phase === 'choose') {
+      setDie(state.roll);
+      el.turnPrompt.textContent = 'You rolled ' + state.roll + '. Pick where to go.';
+    } else if (state.phase === 'collect') {
+      setDie(state.roll);
+      el.turnPrompt.textContent = 'You reached ' + (here ? here.name : 'a museum') + '. Roll to see how many treasures you take.';
+      el.turnActions.appendChild(h('button', { type: 'button', class: 'btn btn-accent', id: 'roll-treasure-btn', text: 'Roll for treasures', onclick: doRollCollect }));
+    }
+  }
+
+  function setActionsDisabled(flag) {
+    Array.prototype.forEach.call(el.turnActions.querySelectorAll('button'), function (b) { b.disabled = flag; });
+  }
+
+  function focusPrimary() {
+    if (activeModal) return;
+    var a = document.activeElement;
+    if (a && a !== document.body && document.contains(a) && a.offsetParent !== null && !a.disabled) return;
+    var btn = el.turnActions.querySelector('.btn-accent') || el.turnActions.querySelector('button');
+    if (btn) { try { btn.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  }
+
+  /* holdIndex keeps the marker on a player whose turn is still being shown. */
+  function renderScores(holdIndex) {
+    clear(el.scoreList);
+    var held = typeof holdIndex === 'number';
+    var over = state.phase === 'over' && !held;
+    state.players.forEach(function (p, i) {
+      var isCurrent = !over && i === (held ? holdIndex : state.current);
+      var isWinner = over && Array.isArray(state.winners) && state.winners.indexOf(p.id) >= 0;
+      el.scoreList.appendChild(h('li', {
+        class: 'score-row' + (isCurrent || isWinner ? ' is-current' : ''),
+        'aria-current': isCurrent ? 'true' : null
+      },
+        bullet(p),
+        h('span', { class: 'score-name', text: p.name }),
+        isCurrent ? h('span', { class: 'score-tag', text: 'Up now' }) : null,
+        isWinner ? h('span', { class: 'score-tag', text: 'Winner' }) : null,
+        h('span', { class: 'score-count', 'aria-label': plural(p.treasures.length, 'treasure', 'treasures'), text: String(p.treasures.length) })
+      ));
+    });
+    var left = totalStock();
+    el.stockTotal.textContent = left === 0 ? 'No treasures left' : plural(left, 'treasure', 'treasures') + ' left';
+  }
+
+  function note(text) {
+    el.turnLast.textContent = text;
+    el.turnLast.hidden = !text;
+  }
+
+  function announceTurn() {
+    var p = current();
+    announce('Round ' + state.round + '. ' + p.name + ', your turn.');
+    if (window.MapView && typeof window.MapView.focusStation === 'function') board('focusStation', p.station);
+  }
+
+  /* --------------------------------------------------------------- turn flow */
+
+  function doRollMove() {
+    if (busy || !state || state.phase !== 'roll') return;
+    busy = true;
+    setActionsDisabled(true);
+    var p = current();
+    var game = state;
+    Engine.rollMove(state);
+    var roll = state.roll;
+    var done = roll ? animateDie(roll) : Promise.resolve();
+    done.then(function () {
+      if (state !== game) return;
+      busy = false;
+      if (state.phase === 'choose' && state.destinations && state.destinations.length) {
+        render();
+        announce(p.name + ' rolled ' + roll + '. Pick where to go.');
+        startPicking();
+      } else {
+        toast('No stop can be reached with that roll. The turn passes.');
+        afterTurn();
+      }
+    });
+  }
+
+  function destLabel(d) {
+    var m = d.museum ? museumByCode[d.museum] : null;
+    return { title: m ? m.name : stationName(d.station), sub: m ? stationName(d.station) : (d.stoppedEarly ? 'End of the line' : '') };
+  }
+
+  function startPicking() {
+    picking = true;
+    clear(el.destList);
+    state.destinations.forEach(function (d, i) {
+      var label = destLabel(d);
+      el.destList.appendChild(h('li', null, h('button', {
+        type: 'button', class: 'dest-btn' + (d.museum ? ' has-museum' : ''),
+        onclick: function () { onPick(i); }
+      }, h('span', { text: label.title }), label.sub ? h('small', { text: label.sub }) : null)));
+    });
+    el.destWrap.open = false;
+    el.destWrap.hidden = false;
+    board('showDestinations', state.destinations, onPick);
+  }
+
+  function hideDestList() {
+    el.destWrap.hidden = true;
+    el.destWrap.open = false;
+    clear(el.destList);
+  }
+
+  function onPick(i) {
+    if (!picking || busy || !state || state.phase !== 'choose') return;
+    var dest = state.destinations[i];
+    if (!dest) return;
+    picking = false;
+    busy = true;
+    var p = current();
+    var game = state;
+    hideDestList();
+    board('clearDestinations');
+    el.turnPrompt.textContent = 'Riding to ' + stationName(dest.station) + '.';
+
+    var ride = board('animateMove', p.id, dest.path);
+    // Never let a stuck animation freeze the game.
+    Promise.race([Promise.resolve(ride).catch(function () {}), wait(8000)]).then(function () {
+      if (state !== game) return;
+      Engine.chooseMove(state, i);
+      busy = false;
+      var m = dest.museum ? museumByCode[dest.museum] : null;
+      if (state.phase === 'collect') {
+        render();
+        note('');
+        announce(p.name + ' reached ' + (m ? m.name : stationName(dest.station)) + '. Roll for treasures.');
+        focusPrimary();
+        return;
+      }
+      if (m && stockCount(m.code) === 0) {
+        toast(m.name + ' has nothing left. Every treasure there has been collected.');
+        note(p.name + ' rode to ' + m.name + ', but nothing was left.');
+      } else {
+        note(p.name + ' rolled ' + (state.lastEvent && state.lastEvent.type === 'moved' && state.lastEvent.roll || dest.path.length) + ' and rode to ' + stationName(dest.station) + '.');
+      }
+      afterTurn();
+    });
+  }
+
+  function doRollCollect() {
+    if (busy || !state) return;
+    var canStay = state.phase === 'roll' && (Engine.turnOptions(state) || {}).canCollect;
+    if (state.phase !== 'collect' && !canStay) return;
+    busy = true;
+    setActionsDisabled(true);
+
+    var game = state;
+    var p = current();
+    var seat = state.current;
+    var museum = museumAt(p);
+    var had = p.treasures.length;
+    var left = museum ? stockCount(museum.code) : 0;
+
+    Engine.rollCollect(state);
+
+    var got = p.treasures.slice(had);
+    var ev = state.lastEvent || {};
+    var roll = ev.type === 'collected' && ev.roll ? ev.roll : (state.roll || got.length);
+    if (roll < got.length) roll = got.length;
+
+    animateDie(roll).then(function () {
+      if (state !== game) return;
+      board('setStock', stockCounts());
+      renderScores(seat);
+      if (!got.length) { busy = false; afterTurn(); return; }
+      var where = museum ? museum.name : 'the museum';
+      announce(p.name + ' rolled ' + roll + ' and collected ' + plural(got.length, 'treasure', 'treasures') + ' at ' + where + '.');
+      showReveal(p, museum, got, roll, left, function () {
+        if (state !== game) return;
+        busy = false;
+        note(p.name + ' collected ' + plural(got.length, 'treasure', 'treasures') + ' at ' + where + '.');
+        afterTurn();
+      });
+    });
+  }
+
+  /* Called whenever the engine may have passed the turn or ended the game. */
+  function afterTurn() {
+    if (!state) return;
+    render();
+    if (state.phase === 'over') {
+      announce('Game over. ' + winnerLine());
+      showGameOver();
+      return;
+    }
+    announceTurn();
+    focusPrimary();
+  }
+
+  /* ---------------------------------------------------------- treasure reveal */
+
+  function showReveal(player, museum, treasures, roll, leftBefore, onDone) {
+    var where = museum ? museum.name : 'the museum';
+    var body = [
+      h('p', { class: 'reveal-lead', text: player.name + ' takes ' + plural(treasures.length, 'treasure', 'treasures') + ' home from ' + where + '.' })
+    ];
+    if (roll > leftBefore && leftBefore > 0) {
+      body.push(h('p', { class: 'reveal-roll', text: 'You rolled ' + roll + '; only ' + leftBefore + (leftBefore === 1 ? ' was' : ' were') + ' left. You cleared the museum.' }));
+    } else {
+      var remain = museum ? stockCount(museum.code) : 0;
+      body.push(h('p', { class: 'reveal-roll', text: 'You rolled ' + roll + '. ' + (remain === 0 ? 'The museum is now empty.' : plural(remain, 'treasure is', 'treasures are') + ' still waiting there.') }));
+    }
+    body.push(h('ol', { class: 'reveal-cards' }, treasures.map(function (t, i) {
+      return h('li', { class: 'tcard', style: { '--i': String(i), '--c': player.color } },
+        h('div', { class: 'tcard-top' },
+          h('span', { class: 'tcard-museum', text: where }),
+          h('span', { class: 'tcard-num', 'aria-hidden': 'true', text: String(i + 1) })),
+        h('div', { class: 'tcard-art' }, window.TreasureArt.thumb(museum ? museum.code : where, t.name)),
+        h('div', { class: 'tcard-body' },
+          h('h3', { class: 'tcard-name', text: t.name }),
+          h('p', { class: 'tcard-note', text: t.note || '' }),
+          window.TreasureArt.credit(museum ? museum.code : where, t.name)
+            ? h('p', { class: 'tcard-credit', text: window.TreasureArt.credit(museum ? museum.code : where, t.name) }) : null));
+    })));
+
+    var modal;
+    var cont = h('button', { type: 'button', class: 'btn btn-accent', text: 'Continue', onclick: function () { modal.close(); } });
+    modal = openModal({
+      eyebrow: 'Treasure found',
+      title: treasures.length === 1 ? 'A new treasure for ' + player.name : 'New treasures for ' + player.name,
+      size: treasures.length > 1 ? 'wide' : null,
+      body: body,
+      actions: [cont],
+      focus: cont,
+      onClose: onDone
+    });
+  }
+
+  /* -------------------------------------------------------------- museum info */
+
+  function takenBy(museum, treasureName) {
+    if (!state) return null;
+    for (var i = 0; i < state.players.length; i++) {
+      var list = state.players[i].treasures || [];
+      for (var j = 0; j < list.length; j++) {
+        if (list[j].name === treasureName && findMuseum(list[j].museum) === museum) return state.players[i];
+      }
+    }
+    return null;
+  }
+
+  function showMuseum(code) {
+    var m = museumByCode[code];
+    if (!m || !state) return;
+    var remaining = (state.stock[code] || []).map(function (t) { return t.name; });
+    var left = remaining.length;
+
+    var rows = m.treasures.map(function (t) {
+      var owner = remaining.indexOf(t.name) >= 0 ? null : takenBy(m, t.name);
+      var gone = remaining.indexOf(t.name) < 0;
+      return h('li', { class: gone ? 'is-gone' : null },
+        window.TreasureArt.thumb(m.code, t.name, 'tart-sm'),
+        h('span', { class: 'tname', text: t.name }),
+        gone ? h('span', { class: 'credit' },
+          owner ? bullet(owner, 'bullet-sm') : null,
+          owner ? 'Collected by ' + owner.name : 'Collected') : null);
+    });
+
+    var modal;
+    modal = openModal({
+      eyebrow: 'Museum',
+      title: m.name,
+      body: [
+        h('div', { class: 'info-meta' },
+          h('span', { class: 'chip chip-dark', text: m.borough }),
+          h('span', { class: 'chip', text: stationName(m.station) }),
+          h('span', { class: 'chip', text: left === 0 ? 'No treasures left' : left + ' of ' + m.treasures.length + ' treasures left' })),
+        h('div', { class: 'info-block' },
+          h('h3', { text: 'Getting there in real life' }),
+          h('p', { text: m.realRoute })),
+        h('div', { class: 'info-block' },
+          h('h3', { text: 'Getting there in the game' }),
+          h('p', { text: m.terminus
+            ? 'Any roll works. This is the end of the line, so the train stops here even if your roll is bigger than the ride.'
+            : 'Exact roll needed. Your move must end on this station; riding past collects nothing.' })),
+        h('div', { class: 'info-block' },
+          h('h3', { text: 'Treasures' }),
+          h('ul', { class: 'tlist' }, rows))
+      ],
+      actions: [h('button', { type: 'button', class: 'btn btn-primary', text: 'Close', onclick: function () { modal.close(); } })]
+    });
+  }
+
+  /* -------------------------------------------------------------- collections */
+
+  function collectionBlock(player) {
+    var groups = [], index = {};
+    (player.treasures || []).forEach(function (t) {
+      var m = findMuseum(t.museum);
+      var key = m ? m.code : String(t.museum);
+      if (!index[key]) { index[key] = { name: m ? m.name : String(t.museum), items: [] }; groups.push(index[key]); }
+      index[key].items.push(t);
+    });
+    var n = player.treasures.length;
+    return h('section', { class: 'coll' },
+      h('div', { class: 'coll-head' },
+        bullet(player),
+        h('h3', { text: player.name }),
+        h('span', { class: 'coll-count', text: plural(n, 'treasure', 'treasures') })),
+      groups.length === 0
+        ? h('p', { class: 'coll-empty', text: 'Nothing yet. The first museum is only a roll away.' })
+        : groups.map(function (g) {
+          return h('div', { class: 'coll-museum' },
+            h('h4', { text: g.name }),
+            h('ul', { class: 'coll-items' }, g.items.map(function (t) {
+              return h('li', { class: 'coll-item', style: { '--c': player.color } }, window.TreasureArt.thumb(t.museum, t.name, 'tart-sm'), h('div', null, h('b', { text: t.name }), h('span', { text: t.note || '' })));
+            })));
+        }));
+  }
+
+  function showCollections() {
+    if (!state) return;
+    var modal;
+    modal = openModal({
+      eyebrow: 'So far',
+      title: 'Collections',
+      drawer: true,
+      body: state.players.map(collectionBlock),
+      actions: [h('button', { type: 'button', class: 'btn btn-primary', text: 'Close', onclick: function () { modal.close(); } })]
+    });
+  }
+
+  /* ---------------------------------------------------------------- game over */
+
+  function winnerLine() {
+    var ids = Array.isArray(state.winners) ? state.winners : [];
+    var winners = ids.map(playerById).filter(Boolean);
+    if (!winners.length) return 'The game is over.';
+    var n = winners[0].treasures.length;
+    if (winners.length === 1) return winners[0].name + ' wins with ' + plural(n, 'treasure', 'treasures') + '.';
+    return listNames(winners.map(function (w) { return w.name; })) + ' share the win with ' + plural(n, 'treasure', 'treasures') + ' each.';
+  }
+
+  function showGameOver() {
+    if (!state || state.phase !== 'over') return;
+    var ids = Array.isArray(state.winners) ? state.winners : [];
+    var winners = ids.map(playerById).filter(Boolean);
+    var table = Engine.standings(state) || [];
+    var rank = 0, prev = null;
+
+    var rows = table.map(function (s, i) {
+      if (s.count !== prev) { rank = i + 1; prev = s.count; }
+      var won = ids.indexOf(s.id) >= 0;
+      return h('li', { class: won ? 'is-winner' : null },
+        h('span', { class: 'rank', text: String(rank) }),
+        bullet(s),
+        h('span', { class: 'sname', text: s.name }),
+        won ? h('span', { class: 'score-tag', text: winners.length > 1 ? 'Shared win' : 'Winner' }) : null,
+        h('span', { class: 'scount', 'aria-label': plural(s.count, 'treasure', 'treasures'), text: String(s.count) }));
+    });
+
+    var ordered = table.map(function (s) { return playerById(s.id); }).filter(Boolean);
+    if (ordered.length !== state.players.length) ordered = state.players;
+
+    var modal;
+    modal = openModal({
+      eyebrow: 'Final stop',
+      title: winners.length > 1 ? 'A shared win' : 'We have a winner',
+      size: 'wide',
+      body: [
+        h('div', { class: 'over-winner' },
+          h('div', { class: 'bullets' }, winners.map(function (w) { return bullet(w, 'bullet-lg'); })),
+          h('p', { text: winnerLine() })),
+        h('p', { class: 'over-why', text: totalStock() === 0
+          ? 'Every treasure in the city has been collected.'
+          : 'All ' + state.maxRounds + ' rounds are complete.' }),
+        h('h3', { class: 'section-title', text: 'Final standings' }),
+        h('ol', { class: 'standings' }, rows),
+        h('h3', { class: 'section-title', text: 'What everyone collected' }),
+        ordered.map(collectionBlock)
+      ],
+      actions: [
+        h('button', { type: 'button', class: 'btn', text: 'Look at the board', onclick: function () { modal.close(); } }),
+        h('button', { type: 'button', class: 'btn btn-accent', text: 'Play again', onclick: function () { modal.close(true); showSetup(); focusStart(); } })
+      ]
+    });
+  }
+
+  function focusStart() { try { el.startBtn.focus(); } catch (e) { /* ignore */ } }
+
+  /* ------------------------------------------------------------------ restart */
+
+  function confirmRestart() {
+    if (!state) return;
+    var modal;
+    modal = openModal({
+      title: 'Restart the game?',
+      size: 'narrow',
+      body: h('p', { class: 'confirm-text', text: 'This ends the game in progress and takes you back to setup. Names and colors are kept.' }),
+      actions: [
+        h('button', { type: 'button', class: 'btn', text: 'Keep playing', onclick: function () { modal.close(); } }),
+        h('button', { type: 'button', class: 'btn btn-primary', text: 'Restart', onclick: function () { modal.close(true); showSetup(); focusStart(); } })
+      ]
+    });
+  }
+
+  /* --------------------------------------------------------------------- init */
+
+  function init() {
+    DATA = window.GAME_DATA;
+    Engine = window.Engine;
+
+    el.app = $('app'); el.setup = $('setup'); el.play = $('play'); el.map = $('map');
+    el.live = $('live'); el.modalRoot = $('modal-root'); el.toast = $('toast');
+    el.roundLabel = $('round-label'); el.roundNow = $('round-now'); el.roundMax = $('round-max');
+    el.restartBtn = $('restart-btn');
+    el.countPicker = $('count-picker'); el.playerRows = $('player-rows');
+    el.roundsInput = $('rounds-input'); el.roundsLess = $('rounds-less'); el.roundsMore = $('rounds-more');
+    el.setupNote = $('setup-note'); el.startBtn = $('start-btn');
+    el.turnCard = $('turn-card'); el.turnBullet = $('turn-bullet'); el.turnEyebrow = $('turn-eyebrow');
+    el.turnName = $('turn-name'); el.turnWhere = $('turn-where'); el.die = $('die');
+    el.turnPrompt = $('turn-prompt'); el.turnActions = $('turn-actions');
+    el.destWrap = $('dest-wrap'); el.destList = $('dest-list'); el.turnLast = $('turn-last');
+    el.scoreList = $('score-list'); el.stockTotal = $('stock-total');
+    el.collectionBtn = $('collection-btn');
+
+    if (!el.app || !DATA || !Engine) {
+      if (window.console) console.error('Museum Line: missing page shell, GAME_DATA or Engine.');
+      return;
+    }
+
+    DATA.museums.forEach(function (m) { museumByCode[m.code] = m; museumByStation[m.station] = m; });
+    DATA.stations.forEach(function (s) { stationById[s.id] = s; });
+
+    initSetup();
+
+    el.roundsLess.addEventListener('click', function () { readRoundsInput(); setRounds(setup.rounds - 1); });
+    el.roundsMore.addEventListener('click', function () { readRoundsInput(); setRounds(setup.rounds + 1); });
+    el.roundsInput.addEventListener('change', readRoundsInput);
+    el.roundsInput.addEventListener('blur', readRoundsInput);
+    el.roundsInput.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowUp') { e.preventDefault(); readRoundsInput(); setRounds(setup.rounds + 1); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); readRoundsInput(); setRounds(setup.rounds - 1); }
+      else if (e.key === 'Enter') { e.preventDefault(); readRoundsInput(); }
+    });
+    el.startBtn.addEventListener('click', startGame);
+    el.restartBtn.addEventListener('click', confirmRestart);
+    el.collectionBtn.addEventListener('click', showCollections);
+
+    showSetup();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+</script>
+</body>
+</html>
