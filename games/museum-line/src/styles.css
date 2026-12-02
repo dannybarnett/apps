@@ -898,3 +898,4 @@ button:disabled { cursor: default; }
   .sign-round { white-space: nowrap; }
   .lobby-list .score-row { width: 100%; }
 }
+.invite-line { margin: 0; padding: 12px 14px; border-radius: 10px; background: #FCCC0A; color: #141414; font-weight: 700; }

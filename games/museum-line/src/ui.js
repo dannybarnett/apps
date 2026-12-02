@@ -1399,6 +1399,7 @@
       h('span', { class: 'field-hint', text: 'If someone already has it, you get the next free one.' })));
     el.onlinePanel.appendChild(h('p', { class: 'setup-note', id: 'online-note', hidden: 'hidden' }));
     if (setup.joinCode) {
+      if (setup.invite && setup.invite.code === setup.joinCode) el.onlinePanel.insertBefore(h('p', { class: 'invite-line', id: 'invite-line', text: setup.invite.text }), el.onlinePanel.firstChild);
       el.onlinePanel.appendChild(h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'join-code', text: 'Join a game' }), h('div', { class: 'join-row' }, code, joinBtn)));
       el.onlinePanel.appendChild(h('p', { class: 'or-line', text: 'or' }));
       createBtn.className = 'btn btn-wide';
@@ -1416,11 +1417,12 @@
     var seated = room.players.filter(function (p) { return !p.gone; });
     var host = seated.filter(function (p) { return p.host; })[0];
     var link = shareLink();
-    var copyBtn = h('button', { type: 'button', class: 'btn', id: 'copy-link-btn', text: window.navigator.share ? 'Share the link' : 'Copy the link', onclick: function () {
-      var okay = function () { copyBtn.textContent = 'Copied'; setTimeout(function () { copyBtn.textContent = 'Copy the link'; }, 1600); };
-      if (window.navigator.share) { window.navigator.share({ title: 'Museum Line', text: 'Join my Museum Line game. Code ' + online.code, url: link }).catch(function () {}); return; }
-      try { window.navigator.clipboard.writeText(link).then(okay, function () { window.prompt('Copy this link', link); }); }
-      catch (e) { window.prompt('Copy this link', link); }
+    var invite = mine.name + ' is inviting you to play Museum Line. Game code: ' + online.code;
+    var copyBtn = h('button', { type: 'button', class: 'btn', id: 'copy-link-btn', text: window.navigator.share ? 'Send an invitation' : 'Copy the invitation', onclick: function () {
+      var okay = function () { copyBtn.textContent = 'Copied'; setTimeout(function () { copyBtn.textContent = 'Copy the invitation'; }, 1600); };
+      if (window.navigator.share) { window.navigator.share({ title: 'Museum Line', text: invite, url: link }).catch(function () {}); return; }
+      try { window.navigator.clipboard.writeText(invite + '\n' + link).then(okay, function () { window.prompt('Copy this invitation', invite + ' ' + link); }); }
+      catch (e) { window.prompt('Copy this invitation', invite + ' ' + link); }
     } });
 
     el.onlinePanel.appendChild(h('div', { class: 'room-code-box' },
@@ -1467,7 +1469,20 @@
     var m = /[?&]room=([A-Za-z0-9]{4,8})/.exec(window.location.search);
     var urlCode = m ? m[1].toUpperCase() : '';
     var saved = store(ROOM_KEY);
-    var invite = function () { if (urlCode) { setup.mode = 'online'; setup.joinCode = urlCode; renderMode(); } };
+    var invite = function () {
+      if (!urlCode) return;
+      setup.mode = 'online'; setup.joinCode = urlCode; renderMode();
+      server({ action: 'get', code: urlCode }).then(function (res) {
+        if (online || state || setup.joinCode !== urlCode) return;
+        var host = res.room.players.filter(function (p) { return p.host && !p.gone; })[0];
+        setup.invite = res.room.status === 'lobby' && host ? { code: urlCode, text: host.name + ' is inviting you to play.' }
+          : { code: urlCode, text: 'This game has already started, so it cannot be joined.' };
+        renderMode();
+      }, function (e) {
+        if (online || state || setup.joinCode !== urlCode) return;
+        setup.invite = { code: urlCode, text: e.message }; renderMode();
+      });
+    };
     if (saved && saved.code && saved.token && (!urlCode || urlCode === saved.code)) {
       server({ action: 'get', code: saved.code, token: saved.token }).then(function (res) {
         var p = typeof res.seat === 'number' ? res.room.players[res.seat] : null;
