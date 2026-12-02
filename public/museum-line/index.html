@@ -4099,7 +4099,7 @@ button:disabled { cursor: default; }
     var invite = mine.name + ' is inviting you to play Museum Line. Game code: ' + online.code;
     var copyBtn = h('button', { type: 'button', class: 'btn', id: 'copy-link-btn', text: window.navigator.share ? 'Send an invitation' : 'Copy the invitation', onclick: function () {
       var okay = function () { copyBtn.textContent = 'Copied'; setTimeout(function () { copyBtn.textContent = 'Copy the invitation'; }, 1600); };
-      if (window.navigator.share) { window.navigator.share({ title: 'Museum Line', text: invite, url: link }).catch(function () {}); return; }
+      if (window.navigator.share) { window.navigator.share({ text: invite + '\n' + link }).catch(function () {}); return; }
       try { window.navigator.clipboard.writeText(invite + '\n' + link).then(okay, function () { window.prompt('Copy this invitation', invite + ' ' + link); }); }
       catch (e) { window.prompt('Copy this invitation', invite + ' ' + link); }
     } });
