@@ -33,6 +33,7 @@ if OUT.exists():
 for c in credits.values():
     shutil.copy2(G / "images" / c["file"], OUT / "img" / c["file"])
 
+shutil.copy2(G / "share" / "share.jpg", OUT / "share.jpg")   # link preview picture
 read = lambda n: (G / "src" / n).read_text()
 safe = lambda js: js.replace("</script", "<\\/script")
 scripts = "".join(f"<script>\n{safe(read(n))}\n</script>\n" for n in ["engine.js", "sfx.js", "art.js", "map.js", "ui.js"])
@@ -45,6 +46,18 @@ html = f"""<!DOCTYPE html>
 <title>Museum Line</title>
 <link rel="icon" href="data:,">
 <meta name="description" content="A board game for 2 to 6 players: ride the New York City subway from Grand Central and collect treasures from 21 museums.">
+<link rel="canonical" href="https://apps.dannybarnett.com/museum-line/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Museum Line">
+<meta property="og:title" content="Museum Line: ride the subway, collect the treasures">
+<meta property="og:description" content="A board game for 2 to 6 players across 21 New York City museums. Play on one screen or each on your own device.">
+<meta property="og:url" content="https://apps.dannybarnett.com/museum-line/">
+<meta property="og:image" content="https://apps.dannybarnett.com/museum-line/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Museum Line: a subway map board game of New York City museums">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://apps.dannybarnett.com/museum-line/share.jpg">
 <style>
 {read("styles.css")}
 </style>
