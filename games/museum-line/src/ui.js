@@ -26,7 +26,7 @@
 
   var museumByCode = {}, museumByStation = {}, stationById = {};
 
-  var setup = { count: 2, rounds: 30, players: [] };
+  var setup = { count: 2, rounds: 30, players: [], mode: 'online' };
 
   var el = {};
   /* Online play. null when everyone shares one screen. */
@@ -1377,7 +1377,7 @@
     var code = h('input', { class: 'name-input code-input', id: 'join-code', type: 'text', maxlength: '5', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'Code', 'aria-label': 'Game code' });
     code.value = setup.joinCode || '';
     code.addEventListener('input', function () { setup.joinCode = code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
-    var createBtn = h('button', { type: 'button', class: 'btn btn-accent btn-big', id: 'create-btn', text: 'Create a game', onclick: function () { go({ action: 'create', rounds: setup.rounds }); } });
+    var createBtn = h('button', { type: 'button', class: 'btn btn-accent btn-big', id: 'create-btn', text: 'Start a game', onclick: function () { go({ action: 'create', rounds: setup.rounds }); } });
     var joinBtn = h('button', { type: 'button', class: 'btn btn-primary', id: 'join-btn', text: 'Join', onclick: function () {
       if (!code.value) { onlineNote('Type the code you were given.'); code.focus(); return; }
       go({ action: 'join', code: code.value });
@@ -1448,7 +1448,7 @@
           h('button', { type: 'button', class: 'step-btn', 'aria-label': 'Fewer rounds', onclick: function () { step(-5); } }, h('span', { class: 'glyph-minus', 'aria-hidden': 'true' })),
           val,
           h('button', { type: 'button', class: 'step-btn', 'aria-label': 'More rounds', onclick: function () { step(5); } }, h('span', { class: 'glyph-plus', 'aria-hidden': 'true' })))));
-      var startBtn = h('button', { type: 'button', class: 'btn btn-accent btn-big', id: 'online-start-btn', text: seated.length < 2 ? 'Waiting for players' : 'Start the game', onclick: function () {
+      var startBtn = h('button', { type: 'button', class: 'btn btn-accent btn-big', id: 'online-start-btn', text: seated.length < 2 ? 'Waiting for players' : 'Begin play', onclick: function () {
         var r = online; startBtn.disabled = true;
         server({ action: 'start', code: r.code, token: r.token, rounds: setup.rounds }).then(function (res) { if (online === r) onRoom(res); },
           function (e) { startBtn.disabled = false; onlineNote(e.message); });
@@ -1456,7 +1456,7 @@
       startBtn.disabled = seated.length < 2;
       el.onlinePanel.appendChild(startBtn);
     } else {
-      el.onlinePanel.appendChild(h('p', { class: 'lobby-wait', text: 'Waiting for ' + (host ? host.name : 'the host') + ' to start the game.' }));
+      el.onlinePanel.appendChild(h('p', { class: 'lobby-wait', text: 'Waiting for ' + (host ? host.name : 'the host') + ' to begin play.' }));
     }
     el.onlinePanel.appendChild(h('button', { type: 'button', class: 'btn btn-wide', id: 'leave-room-btn', text: 'Leave this game', onclick: function () {
       var r = online;
