@@ -315,6 +315,47 @@ test("choosing treasures: a player may take fewer than the roll; a roll that cov
   assert.throws(function () { Engine.chooseTreasures(s2, ["x"]); }, /phase/);
 });
 
+test("skipTurn passes the turn from any phase and forfeits an open choice", function () {
+  var s = game(3, dice(3, 2));
+  Engine.skipTurn(s);
+  assert.strictEqual(s.current, 1); assert.strictEqual(s.lastEvent.type, "skipped"); assert.strictEqual(s.lastEvent.player, 0);
+  Engine.rollMove(s); assert.strictEqual(s.phase, "choose");
+  Engine.skipTurn(s);
+  assert.strictEqual(s.current, 2); assert.strictEqual(s.phase, "roll"); assert.deepStrictEqual(s.destinations, []);
+  var p = game(2, dice(3, 2));
+  Engine.rollMove(p); Engine.chooseMove(p, destIndex(p, "lex68")); Engine.rollCollect(p);
+  assert.strictEqual(p.phase, "pick");
+  Engine.skipTurn(p);
+  assert.strictEqual(p.pick, null); assert.strictEqual(p.players[0].treasures.length, 0); assert.strictEqual(p.stock.FRK.length, 6);
+  assert.strictEqual(p.current, 1);
+});
+
+test("leaveGame returns treasures, the player is passed over, and the last one standing wins", function () {
+  var s = game(3, dice(3, 6));
+  Engine.rollMove(s); Engine.chooseMove(s, destIndex(s, "lex68")); Engine.rollCollect(s);
+  assert.strictEqual(s.players[0].treasures.length, 6); assert.strictEqual(s.stock.FRK.length, 0);
+  assert.strictEqual(s.current, 1);
+  Engine.leaveGame(s, 0);                       // not their turn: nothing else moves
+  assert.strictEqual(s.players[0].left, true); assert.strictEqual(s.players[0].treasures.length, 0);
+  assert.strictEqual(s.stock.FRK.length, 6); assert.strictEqual(s.current, 1); assert.strictEqual(s.phase, "roll");
+  assert.strictEqual(s.lastEvent.type, "left"); assert.strictEqual(s.lastEvent.treasures.length, 6);
+  assert.throws(function () { Engine.leaveGame(s, 0); }, /already left/);
+  Engine.skipTurn(s); assert.strictEqual(s.current, 2);
+  Engine.skipTurn(s);                           // wraps past the player who left
+  assert.strictEqual(s.current, 1); assert.strictEqual(s.round, 2);
+  Engine.leaveGame(s, 1);                       // only one player remains
+  assert.strictEqual(s.phase, "over"); assert.deepStrictEqual(s.winners, [2]);
+  var total = 0; Object.keys(s.stock).forEach(function (k) { total += s.stock[k].length; });
+  assert.strictEqual(total, 126);
+});
+
+test("leaveGame on your own turn passes the turn", function () {
+  var s = game(3, dice(4));
+  Engine.rollMove(s);
+  Engine.leaveGame(s, 0);
+  assert.strictEqual(s.current, 1); assert.strictEqual(s.phase, "roll"); assert.deepStrictEqual(s.destinations, []);
+});
+
 test("collection capped by stock: a 6 on a museum with 2 left takes 2", function () {
   var s = game(2, dice(3, 6));
   s.stock.FRK.splice(0, 4);

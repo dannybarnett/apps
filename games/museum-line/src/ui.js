@@ -29,6 +29,12 @@
   var setup = { count: 2, rounds: 30, players: [] };
 
   var el = {};
+  /* Online play. null when everyone shares one screen. */
+  var online = null;        // { code, token, seat, pid, version, room, skew, lobby }
+  var pendingRoom = null;   // newest room from the server not yet shown
+  var remoteBusy = false;   // true while another player's move is being animated
+  var pollTimer = null, tickTimer = null, timeUpShown = false;
+  var ROOM_KEY = 'museumLine.room';
   var collectCtx = null;
   var lastCounts = {};
 
@@ -105,6 +111,9 @@
   }
 
   function current() { return state.players[state.current]; }
+  function myTurn() { return !online || (!!state && state.phase !== 'over' && current().id === online.pid); }
+  function isMe(p) { return !!online && p.id === online.pid; }
+  function possessive(p) { return isMe(p) ? 'Your' : p.name + "'s"; }
 
   function playerById(id) {
     for (var i = 0; i < state.players.length; i++) if (state.players[i].id === id) return state.players[i];
@@ -141,7 +150,7 @@
   }
 
   function syncBoard() {
-    board('setPlayers', state.players.map(function (p) {
+    board('setPlayers', state.players.filter(function (p) { return !p.left; }).map(function (p) {
       return { id: p.id, name: p.name, color: p.color, station: p.station };
     }));
     board('setStock', stockCounts());
@@ -363,7 +372,9 @@
   }
 
   function showSetup() {
-    state = null; busy = false; picking = false;
+    state = null; busy = false; picking = false; remoteBusy = false; pendingRoom = null;
+    if (online && !online.lobby) leaveOnlineLocally();
+    if (activeModal) activeModal.close(true);
     clearTimeout(toastTimer);
     el.toast.hidden = true;
     board('clearDestinations');
@@ -377,9 +388,11 @@
     renderPlayerRows();
     setRounds(setup.rounds);
     el.setup.scrollTop = 0;
+    renderMode();
   }
 
   function startGame() {
+    leaveOnlineLocally();
     lastCounts = {}; collectCtx = null;
     readRoundsInput();
     var players = [];
@@ -399,7 +412,13 @@
       return;
     }
 
-    busy = false; picking = false;
+    beginPlay();
+  }
+
+  /* Show the board for the game now held in `state` (local or online). */
+  function beginPlay() {
+    busy = false; picking = false; remoteBusy = false;
+    el.restartBtn.textContent = online ? 'Leave' : 'Restart';
     el.app.setAttribute('data-screen', 'play');
     el.setup.hidden = true;
     el.play.hidden = false;
@@ -415,9 +434,16 @@
     }
     board('clearDestinations');
 
+    if (state.phase === 'over') { afterTurn(); return; }
     render();
     announceTurn();
     focusPrimary();
+    resumeChoice();
+  }
+
+  /* Online, a turn can be picked up half way (after a reload, say). */
+  function resumeChoice() {
+    if (online && state && myTurn() && state.phase === 'choose' && !picking && !busy && state.destinations && state.destinations.length) startPicking();
   }
 
   /* --------------------------------------------------------------------- die */
@@ -490,9 +516,22 @@
     el.turnCard.style.setProperty('--turn-color', p.color);
     el.turnBullet.style.background = p.color;
     el.turnBullet.textContent = initial(p.name);
-    el.turnEyebrow.textContent = 'Now playing';
+    el.turnEyebrow.textContent = !online ? 'Now playing' : (isMe(p) ? 'Your turn' : 'Now playing');
     el.turnName.textContent = p.name;
     el.turnWhere.textContent = 'At ' + (here ? here.name : stationName(p.station));
+
+    if (!myTurn()) {
+      setDie(state.phase === 'roll' ? 0 : state.roll);
+      var doing = state.phase === 'choose' ? ' is choosing where to go.' : state.phase === 'collect' ? ' is about to roll for treasures.'
+        : state.phase === 'pick' ? ' is choosing treasures.' : ' is about to roll.';
+      el.turnPrompt.textContent = p.name + doing;
+      if (timeLeft() <= 0) {
+        el.turnActions.appendChild(h('button', { type: 'button', class: 'btn btn-primary', id: 'skip-btn', text: 'Skip ' + p.name + "'s turn", onclick: doSkip }));
+      }
+      updateTimer();
+      return;
+    }
+    updateTimer();
 
     if (state.phase === 'roll') {
       var opts = Engine.turnOptions(state) || {};
@@ -536,14 +575,15 @@
     var held = typeof holdIndex === 'number';
     var over = state.phase === 'over' && !held;
     state.players.forEach(function (p, i) {
-      var isCurrent = !over && i === (held ? holdIndex : state.current);
+      var isCurrent = !over && !p.left && i === (held ? holdIndex : state.current);
       var isWinner = over && Array.isArray(state.winners) && state.winners.indexOf(p.id) >= 0;
       el.scoreList.appendChild(h('li', {
-        class: 'score-row' + (isCurrent || isWinner ? ' is-current' : ''),
+        class: 'score-row' + (isCurrent || isWinner ? ' is-current' : '') + (p.left ? ' is-left' : ''),
         'aria-current': isCurrent ? 'true' : null
       },
         bullet(p),
-        h('span', { class: 'score-name', text: p.name }),
+        h('span', { class: 'score-name', text: p.name + (isMe(p) ? ' (you)' : '') }),
+        p.left ? h('span', { class: 'score-tag score-tag-left', text: 'Left' }) : null,
         isCurrent ? h('span', { class: 'score-tag', text: 'Up now' }) : null,
         isWinner ? h('span', { class: 'score-tag', text: 'Winner' }) : null,
         h('span', { class: 'score-count' + (lastCounts[p.id] !== undefined && lastCounts[p.id] !== p.treasures.length ? ' is-bump' : ''),
@@ -562,25 +602,49 @@
 
   function announceTurn() {
     var p = current();
-    announce('Round ' + state.round + '. ' + p.name + ', your turn.');
-    sfx('turn');
+    if (online && !isMe(p)) { announce('Round ' + state.round + '. ' + p.name + ' is up.'); }
+    else { announce('Round ' + state.round + '. ' + p.name + ', your turn.'); sfx('turn'); }
     el.turnCard.classList.remove('is-fresh'); void el.turnCard.offsetWidth; el.turnCard.classList.add('is-fresh');
     if (window.MapView && typeof window.MapView.focusStation === 'function') board('focusStation', p.station);
   }
 
   /* --------------------------------------------------------------- turn flow */
 
+  /* Every move goes through here. Sharing one screen, the engine runs in this browser.
+     Online, the server rolls the dice and applies the move, then sends the new state. */
+  function act(type, arg) {
+    if (!online) {
+      try { Engine[type](state, arg); return Promise.resolve(); }
+      catch (e) { return Promise.reject(e); }
+    }
+    var game = state;
+    return server({ action: 'act', code: online.code, token: online.token, type: type, arg: arg }).then(function (res) {
+      if (state !== game || !online) throw new Error('The game changed.');
+      adoptRoom(res);
+    });
+  }
+
+  function actFailed(e) {
+    busy = false; picking = false; collectCtx = null;
+    if (!state) return;
+    board('clearDestinations');
+    toast((e && e.message) || 'That move did not go through. Please try again.');
+    if (online) { refreshRoom(); } else { render(); }
+  }
+
+
   function doRollMove() {
-    if (busy || !state || state.phase !== 'roll') return;
+    if (busy || remoteBusy || !state || state.phase !== 'roll' || !myTurn()) return;
     busy = true;
     setActionsDisabled(true);
     var p = current();
     var game = state;
-    Engine.rollMove(state);
-    sfx('roll');
-    var roll = state.roll;
-    var done = roll ? animateDie(roll) : Promise.resolve();
-    done.then(function () {
+    var roll;
+    act('rollMove').then(function () {
+      sfx('roll');
+      roll = state.roll;
+      return roll ? animateDie(roll) : null;
+    }).then(function () {
       if (state !== game) return;
       busy = false;
       if (state.phase === 'choose' && state.destinations && state.destinations.length) {
@@ -591,7 +655,7 @@
         toast('No stop can be reached with that roll. The turn passes.');
         afterTurn();
       }
-    });
+    }).catch(actFailed);
   }
 
   function destLabel(d) {
@@ -621,7 +685,7 @@
   }
 
   function onPick(i) {
-    if (!picking || busy || !state || state.phase !== 'choose') return;
+    if (!picking || busy || remoteBusy || !state || state.phase !== 'choose' || !myTurn()) return;
     var dest = state.destinations[i];
     if (!dest) return;
     picking = false;
@@ -632,13 +696,11 @@
     board('clearDestinations');
     el.turnPrompt.textContent = 'Riding to ' + stationName(dest.station) + '.';
 
-    var ride = board('animateMove', p.id, dest.path);
-    if (reducedMotion()) sfx('hop', 0);
-    else dest.path.forEach(function (_, k) { setTimeout(function () { if (state === game) sfx('hop', k); }, k * 220 + 110); });
-    // Never let a stuck animation freeze the game.
-    Promise.race([Promise.resolve(ride).catch(function () {}), wait(8000)]).then(function () {
+    act('chooseMove', i).then(function () {
       if (state !== game) return;
-      Engine.chooseMove(state, i);
+      return rideToken(p.id, dest.path, game);
+    }).then(function () {
+      if (state !== game) return;
       busy = false;
       var m = dest.museum ? museumByCode[dest.museum] : null;
       if (state.phase === 'collect') {
@@ -657,11 +719,19 @@
         note(p.name + ' rolled ' + (state.lastEvent && state.lastEvent.type === 'moved' && state.lastEvent.roll || dest.path.length) + ' and rode to ' + stationName(dest.station) + '.');
       }
       afterTurn();
-    });
+    }).catch(actFailed);
+  }
+
+  /* Hop a token along a path with its sounds. Never lets a stuck animation freeze the game. */
+  function rideToken(playerId, path, game) {
+    var ride = board('animateMove', playerId, path);
+    if (reducedMotion()) sfx('hop', 0);
+    else path.forEach(function (_, k) { setTimeout(function () { if (state === game) sfx('hop', k); }, k * 220 + 110); });
+    return Promise.race([Promise.resolve(ride).catch(function () {}), wait(8000)]);
   }
 
   function doRollCollect() {
-    if (busy || !state) return;
+    if (busy || remoteBusy || !state || !myTurn()) return;
     if (state.phase === 'pick') { openPicker(); return; }
     var canStay = state.phase === 'roll' && (Engine.turnOptions(state) || {}).canCollect;
     if (state.phase !== 'collect' && !canStay) return;
@@ -673,12 +743,13 @@
     var museum = museumAt(p);
     collectCtx = { game: game, player: p, seat: state.current, museum: museum, had: p.treasures.length, left: museum ? stockCount(museum.code) : 0 };
 
-    Engine.rollCollect(state);
-    sfx('roll');
-    var roll = state.roll || 1;
-    collectCtx.roll = roll;
-
-    animateDie(roll).then(function () {
+    var roll;
+    act('rollCollect').then(function () {
+      sfx('roll');
+      roll = state.roll || 1;
+      if (collectCtx) collectCtx.roll = roll;
+      return animateDie(roll);
+    }).then(function () {
       if (state !== game) return;
       if (state.phase === 'pick') {
         busy = false;
@@ -688,7 +759,7 @@
         return;
       }
       finishCollect();
-    });
+    }).catch(function (e) { collectCtx = null; actFailed(e); });
   }
 
   /* The engine has moved the treasures; show them off and pass the turn. */
@@ -714,7 +785,7 @@
   /* ---------------------------------------------------------- treasure picker */
 
   function openPicker() {
-    if (!state || state.phase !== 'pick' || !state.pick) return;
+    if (!state || state.phase !== 'pick' || !state.pick || !myTurn() || remoteBusy) return;
     var game = state;
     var p = current();
     var museum = museumByCode[state.pick.museum];
@@ -723,7 +794,7 @@
     if (!collectCtx) collectCtx = { game: game, player: p, seat: state.current, museum: museum, had: p.treasures.length, left: shelf.length, roll: allow };
     var chosen = [];
     var decided = false;
-    var modal, takeBtn, counter;
+    var modal, takeBtn, counter, luckyBtn;
 
     function refresh() {
       counter.textContent = chosen.length + ' of ' + allow + ' chosen';
@@ -759,14 +830,20 @@
     function decide(names) {
       if (decided || state !== game || state.phase !== 'pick') return;
       decided = true;
-      if (names) Engine.chooseTreasures(state, names); else Engine.pickRandom(state);
-      modal.close(true);
-      finishCollect();
+      takeBtn.disabled = true; luckyBtn.disabled = true;
+      (names ? act('chooseTreasures', names) : act('pickRandom')).then(function () {
+        modal.close(true);
+        finishCollect();
+      }).catch(function (e) {
+        decided = false; luckyBtn.disabled = false; refresh();
+        modal.close(true);
+        actFailed(e);
+      });
     }
 
     counter = h('p', { class: 'pick-counter', 'aria-live': 'polite' });
     takeBtn = h('button', { type: 'button', class: 'btn btn-accent', onclick: function () { if (chosen.length) decide(chosen.slice()); } });
-    var luckyBtn = h('button', { type: 'button', class: 'btn', text: 'Surprise me', onclick: function () { decide(null); } });
+    luckyBtn = h('button', { type: 'button', class: 'btn', text: 'Surprise me', onclick: function () { decide(null); } });
 
     modal = openModal({
       eyebrow: museum.name,
@@ -787,6 +864,7 @@
         focusPrimary();
       }
     });
+    modal.isPicker = true;
     refresh();
   }
 
@@ -801,6 +879,8 @@
     }
     announceTurn();
     focusPrimary();
+    resumeChoice();
+    pump();
   }
 
   /* ---------------------------------------------------------- treasure reveal */
@@ -1005,6 +1085,7 @@
 
   function confirmRestart() {
     if (!state) return;
+    if (online) { confirmLeave(); return; }
     var modal;
     modal = openModal({
       title: 'Restart the game?',
@@ -1018,6 +1099,385 @@
   }
 
   /* --------------------------------------------------------------------- init */
+
+  /* ============================================================ online play
+     One referee on the server holds the game and rolls the dice. Each browser
+     sends its moves there and asks every couple of seconds for anything new. */
+
+  var API_URL = /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)
+    ? '/api/museum-line'
+    : 'https://tfbslrvdntcgsbgqonsd.supabase.co/functions/v1/museum-line';
+
+  function server(body) {
+    return window.fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return null; }); },
+            function () { throw new Error('Could not reach the game server. Check your connection.'); })
+      .then(function (res) {
+        if (!res || !res.ok) throw new Error((res && res.error) || 'The game server did not answer properly.');
+        return res;
+      });
+  }
+
+  function store(key, value) {
+    try {
+      if (value === undefined) return JSON.parse(window.localStorage.getItem(key) || 'null');
+      if (value === null) window.localStorage.removeItem(key); else window.localStorage.setItem(key, JSON.stringify(value));
+    } catch (e) { /* storage is optional */ }
+    return null;
+  }
+
+  function setUrlRoom(code) {
+    try {
+      var url = window.location.pathname + (code ? '?room=' + code : '');
+      window.history.replaceState(null, '', url);
+    } catch (e) { /* ignore */ }
+  }
+  function shareLink() { return window.location.origin + window.location.pathname + '?room=' + online.code; }
+
+  /* Copy the server's game into ours, keeping our objects so running animations stay valid. */
+  var noteOf = null;
+  function addNotes(s) {
+    if (!noteOf) {
+      noteOf = {};
+      DATA.museums.forEach(function (m) { m.treasures.forEach(function (t) { noteOf[m.code + '|' + t.name] = t.note || ''; }); });
+    }
+    var fill = function (list, code) {
+      (list || []).forEach(function (t) { if (t.note == null) t.note = noteOf[(code || t.museum) + '|' + t.name] || ''; });
+    };
+    Object.keys(s.stock || {}).forEach(function (code) { fill(s.stock[code], code); });
+    (s.players || []).forEach(function (p) { fill(p.treasures); });
+    var ev = s.lastEvent;
+    while (ev) { fill(ev.treasures); ev = ev.previous; }
+  }
+
+  /* The server leaves out the treasure notes; they are put back from the board data here. */
+  function mergeState(s) {
+    addNotes(s);
+    if (!state) { state = s; state.data = DATA; return; }
+    if (s === state) return;
+    var mine = state.players;
+    Object.keys(s).forEach(function (k) { if (k !== 'players') state[k] = s[k]; });
+    s.players.forEach(function (p, i) {
+      if (!mine[i]) { mine[i] = p; return; }
+      Object.keys(p).forEach(function (k) { mine[i][k] = p[k]; });
+    });
+    state.data = DATA;
+  }
+
+  function adoptRoom(res) {
+    online.version = res.version;
+    online.room = res.room;
+    online.skew = Date.parse(res.serverNow) - Date.now();
+    timeUpShown = false;
+    if (res.room.state && !online.lobby) mergeState(res.room.state);
+  }
+
+  function timeLeft() {
+    if (!online || !online.room || !online.room.turnDeadline) return Infinity;
+    return (Date.parse(online.room.turnDeadline) - (Date.now() + (online.skew || 0))) / 1000;
+  }
+
+  function updateTimer() {
+    if (!el.turnTimer) return;
+    if (!online || online.lobby || !state || state.phase === 'over') { el.turnTimer.hidden = true; return; }
+    var t = timeLeft(), mine = myTurn();
+    el.turnTimer.hidden = false;
+    el.turnTimer.classList.toggle('is-low', t <= 15);
+    if (t > 0) {
+      var s = Math.ceil(t);
+      el.turnTimer.textContent = 'Time left: ' + Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+    } else {
+      el.turnTimer.textContent = mine ? 'Time is up. Another player may now skip your turn.' : 'Time is up.';
+      if (!timeUpShown && !busy && !remoteBusy) { timeUpShown = true; if (!mine) renderTurn(); }
+    }
+  }
+
+  function startOnlineLoops() {
+    stopOnlineLoops();
+    tickTimer = setInterval(updateTimer, 1000);
+    (function loop() {
+      var delay = !online ? 0 : (online.lobby || !myTurn() ? 1500 : 2500);
+      pollTimer = setTimeout(function () {
+        if (!online) return;
+        if (document.hidden) { loop(); return; }
+        refreshRoom().then(loop, loop);
+      }, delay);
+    })();
+  }
+  function stopOnlineLoops() { clearTimeout(pollTimer); clearInterval(tickTimer); pollTimer = tickTimer = null; }
+
+  function refreshRoom() {
+    if (!online) return Promise.resolve();
+    var me = online;
+    return server({ action: 'get', code: me.code, token: me.token, since: me.version }).then(function (res) {
+      if (online !== me) return;
+      if (res.serverNow) online.skew = Date.parse(res.serverNow) - Date.now();
+      onRoom(res);
+      pump();
+    }, function (e) {
+      if (online === me && /No game was found/.test(e.message)) { toast(e.message); leaveOnlineLocally(); showSetup(); }
+    });
+  }
+
+  function pump() {
+    if (!online || !pendingRoom || busy || remoteBusy) return;
+    var r = pendingRoom; pendingRoom = null;
+    onRoom(r);
+  }
+
+  function onRoom(res) {
+    if (!online || !res || res.unchanged || !(res.version > online.version)) return;
+    if (online.lobby) {
+      var me = res.room.players[online.seat];
+      if (!me || me.gone) { leaveOnlineLocally(); showSetup(); return; }
+      adoptRoom(res);
+      if (res.room.status === 'lobby') renderOnlinePanel(); else startOnlineGame(res);
+      return;
+    }
+    if (busy || remoteBusy) { if (!pendingRoom || res.version > pendingRoom.version) pendingRoom = res; return; }
+    showRemote(res);
+  }
+
+  /* Another player did something: play it back, then show the new turn. */
+  function showRemote(res) {
+    var game = state, single = res.version === online.version + 1;
+    adoptRoom(res);
+    if (picking) { picking = false; board('clearDestinations'); }
+    if (!(myTurn() && state.phase === 'pick')) {
+      collectCtx = null;
+      if (activeModal && activeModal.isPicker) activeModal.close(true);
+    }
+    var ev = state.lastEvent || {};
+    if (ev.type === 'over' && ev.previous) ev = ev.previous;
+    var who = playerById(ev.player);
+    if (!single || !who) { afterTurn(); return; }
+
+    var done = null, text = '';
+    if (ev.type === 'rolled' || ev.type === 'rolledCollect') {
+      sfx('roll'); done = animateDie(ev.roll);
+    } else if (ev.type === 'turn' && ev.roll) {
+      sfx('roll');
+      done = animateDie(ev.roll).then(function () { toast(who.name + ' rolled ' + ev.roll + ' and could not move.'); });
+    } else if (ev.type === 'moved' && ev.path && ev.path.length) {
+      text = who.name + ' rode to ' + (ev.museum && museumByCode[ev.museum] ? museumByCode[ev.museum].name : stationName(ev.station)) + '.';
+      done = rideToken(who.id, ev.path, game);
+    } else if (ev.type === 'collected') {
+      var m = ev.museum ? museumByCode[ev.museum] : null;
+      text = who.name + ' collected ' + plural(ev.treasures.length, 'treasure', 'treasures') + (m ? ' at ' + m.name : '') + '.';
+      sfx('collect'); toast(text); done = wait(500);
+    } else if (ev.type === 'skipped') {
+      toast(isMe(who) ? 'Time ran out, so your turn was skipped.' : who.name + "'s turn was skipped.");
+    } else if (ev.type === 'left') {
+      text = who.name + ' left the game. Their treasures are back in the museums.';
+      toast(text);
+    }
+    remoteBusy = true;
+    Promise.resolve(done).catch(function () {}).then(function () {
+      if (state !== game) return;
+      remoteBusy = false;
+      if (text) note(text);
+      afterTurn();
+    });
+  }
+
+  function doSkip() {
+    if (!online || busy || remoteBusy) return;
+    var me = online;
+    setActionsDisabled(true);
+    server({ action: 'skip', code: me.code, token: me.token }).then(function (res) {
+      if (online === me) onRoom(res);
+    }, function (e) { if (online === me) { toast(e.message); refreshRoom(); } });
+  }
+
+  function leaveOnlineLocally() {
+    stopOnlineLoops();
+    if (online) { store(ROOM_KEY, null); setUrlRoom(null); }
+    online = null; pendingRoom = null; remoteBusy = false;
+    if (el.turnTimer) el.turnTimer.hidden = true;
+  }
+
+  function confirmLeave() {
+    var over = state && state.phase === 'over';
+    if (over) { showSetup(); return; }
+    var modal;
+    modal = openModal({
+      title: 'Leave this game?',
+      size: 'narrow',
+      body: h('p', { class: 'confirm-text', text: 'Your treasures go back to their museums and the others carry on without you. You cannot rejoin.' }),
+      actions: [
+        h('button', { type: 'button', class: 'btn', text: 'Keep playing', onclick: function () { modal.close(); } }),
+        h('button', { type: 'button', class: 'btn btn-primary', text: 'Leave', onclick: function () {
+          var me = online;
+          modal.close(true);
+          if (me) server({ action: 'leave', code: me.code, token: me.token }).catch(function () {});
+          leaveOnlineLocally(); showSetup();
+        } })
+      ]
+    });
+  }
+
+  function startOnlineGame(res) {
+    online.lobby = false;
+    online.pid = res.room.players[online.seat].pid;
+    state = null; lastCounts = {}; collectCtx = null;
+    adoptRoom(res);
+    beginPlay();
+  }
+
+  function enterRoom(res, token) {
+    online = { code: res.room.code, token: token, seat: res.seat, pid: null, version: 0, room: null, skew: 0, lobby: res.room.status === 'lobby' };
+    store(ROOM_KEY, { code: online.code, token: token, seat: res.seat });
+    setUrlRoom(online.code);
+    if (online.lobby) { adoptRoom(res); renderMode(); } else startOnlineGame(res);
+    startOnlineLoops();
+  }
+
+  /* ------------------------------------------------------------ online setup */
+
+  function setMode(m) { if (online) return; setup.mode = m; renderMode(); }
+
+  function renderMode() {
+    if (!el.modeLocal) return;
+    var on = setup.mode === 'online' || !!online;
+    el.modeLocal.setAttribute('aria-pressed', String(!on));
+    el.modeOnline.setAttribute('aria-pressed', String(on));
+    el.modeLocal.disabled = el.modeOnline.disabled = !!online;
+    el.localPanel.hidden = on;
+    el.onlinePanel.hidden = !on;
+    if (on) renderOnlinePanel();
+  }
+
+  function me() {
+    if (!setup.me) {
+      var saved = store('museumLine.me') || {};
+      setup.me = { name: typeof saved.name === 'string' ? saved.name.slice(0, 16) : '', color: COLORS.some(function (c) { return c.hex === saved.color; }) ? saved.color : COLORS[0].hex };
+    }
+    return setup.me;
+  }
+
+  function onlineNote(text) {
+    var n = document.getElementById('online-note');
+    if (!n) return;
+    n.textContent = text || ''; n.hidden = !text;
+  }
+
+  function renderOnlinePanel() {
+    clear(el.onlinePanel);
+    if (online && online.lobby) { renderLobby(); return; }
+    var who = me();
+    var name = h('input', { class: 'name-input', id: 'online-name', type: 'text', maxlength: '16', autocomplete: 'off', spellcheck: 'false', placeholder: 'Your name' });
+    name.value = who.name;
+    name.addEventListener('input', function () { who.name = name.value; });
+    var swatches = h('div', { class: 'swatches', role: 'group', 'aria-label': 'Your color' });
+    COLORS.forEach(function (c) {
+      swatches.appendChild(h('button', { type: 'button', class: 'swatch', 'aria-pressed': String(who.color === c.hex), 'aria-label': c.name, title: c.name, style: { '--c': c.hex },
+        onclick: function () { who.color = c.hex; renderOnlinePanel(); } }, h('i')));
+    });
+    var code = h('input', { class: 'name-input code-input', id: 'join-code', type: 'text', maxlength: '5', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'Code', 'aria-label': 'Game code' });
+    code.value = setup.joinCode || '';
+    code.addEventListener('input', function () { setup.joinCode = code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+    var createBtn = h('button', { type: 'button', class: 'btn btn-accent btn-big', id: 'create-btn', text: 'Create a game', onclick: function () { go({ action: 'create', rounds: setup.rounds }); } });
+    var joinBtn = h('button', { type: 'button', class: 'btn btn-primary', id: 'join-btn', text: 'Join', onclick: function () {
+      if (!code.value) { onlineNote('Type the code you were given.'); code.focus(); return; }
+      go({ action: 'join', code: code.value });
+    } });
+    code.addEventListener('keydown', function (e) { if (e.key === 'Enter') joinBtn.click(); });
+
+    function go(body) {
+      who.name = String(who.name || '').replace(/\s+/g, ' ').trim().slice(0, 16);
+      if (!who.name) { onlineNote('Type your name first.'); name.focus(); return; }
+      store('museumLine.me', who);
+      body.name = who.name; body.color = who.color;
+      createBtn.disabled = joinBtn.disabled = true; onlineNote('');
+      server(body).then(function (res) { setup.joinCode = ''; enterRoom(res, res.token); }, function (e) {
+        createBtn.disabled = joinBtn.disabled = false; onlineNote(e.message);
+      });
+    }
+
+    el.onlinePanel.appendChild(h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'online-name', text: 'Your name' }), name));
+    el.onlinePanel.appendChild(h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Your color' }), swatches,
+      h('span', { class: 'field-hint', text: 'If someone already has it, you get the next free one.' })));
+    el.onlinePanel.appendChild(h('p', { class: 'setup-note', id: 'online-note', hidden: 'hidden' }));
+    if (setup.joinCode) {
+      el.onlinePanel.appendChild(h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'join-code', text: 'Join a game' }), h('div', { class: 'join-row' }, code, joinBtn)));
+      el.onlinePanel.appendChild(h('p', { class: 'or-line', text: 'or' }));
+      createBtn.className = 'btn btn-wide';
+      el.onlinePanel.appendChild(createBtn);
+    } else {
+      el.onlinePanel.appendChild(createBtn);
+      el.onlinePanel.appendChild(h('p', { class: 'or-line', text: 'or join with a code' }));
+      el.onlinePanel.appendChild(h('div', { class: 'join-row' }, code, joinBtn));
+    }
+    el.onlinePanel.appendChild(h('p', { class: 'field-hint', text: 'Everyone plays on their own phone or computer. Each step of a turn has 90 seconds.' }));
+  }
+
+  function renderLobby() {
+    var room = online.room, mine = room.players[online.seat];
+    var seated = room.players.filter(function (p) { return !p.gone; });
+    var host = seated.filter(function (p) { return p.host; })[0];
+    var link = shareLink();
+    var copyBtn = h('button', { type: 'button', class: 'btn', id: 'copy-link-btn', text: window.navigator.share ? 'Share the link' : 'Copy the link', onclick: function () {
+      var okay = function () { copyBtn.textContent = 'Copied'; setTimeout(function () { copyBtn.textContent = 'Copy the link'; }, 1600); };
+      if (window.navigator.share) { window.navigator.share({ title: 'Museum Line', text: 'Join my Museum Line game. Code ' + online.code, url: link }).catch(function () {}); return; }
+      try { window.navigator.clipboard.writeText(link).then(okay, function () { window.prompt('Copy this link', link); }); }
+      catch (e) { window.prompt('Copy this link', link); }
+    } });
+
+    el.onlinePanel.appendChild(h('div', { class: 'room-code-box' },
+      h('span', { class: 'field-label', text: 'Game code' }),
+      h('strong', { class: 'room-code', id: 'room-code', text: online.code }),
+      h('span', { class: 'field-hint', text: 'Others open this page, choose Online and type the code. Or send them the link.' }),
+      copyBtn));
+
+    el.onlinePanel.appendChild(h('span', { class: 'field-label', text: 'In the game (' + seated.length + ' of ' + MAX_PLAYERS + ')' }));
+    el.onlinePanel.appendChild(h('ol', { class: 'lobby-list', id: 'lobby-list' }, seated.map(function (p) {
+      return h('li', { class: 'score-row' }, bullet(p),
+        h('span', { class: 'score-name', text: p.name + (p.seat === online.seat ? ' (you)' : '') }),
+        p.host ? h('span', { class: 'score-tag', text: 'Host' }) : null);
+    })));
+
+    el.onlinePanel.appendChild(h('p', { class: 'setup-note', id: 'online-note', hidden: 'hidden' }));
+    if (mine.host) {
+      var val = h('span', { class: 'step-value step-static', text: String(setup.rounds) });
+      var step = function (d) { setup.rounds = clampRounds(setup.rounds + d); val.textContent = String(setup.rounds); };
+      el.onlinePanel.appendChild(h('div', { class: 'field field-rounds' }, h('span', { class: 'field-label', text: 'Rounds' }),
+        h('div', { class: 'stepper' },
+          h('button', { type: 'button', class: 'step-btn', 'aria-label': 'Fewer rounds', onclick: function () { step(-5); } }, h('span', { class: 'glyph-minus', 'aria-hidden': 'true' })),
+          val,
+          h('button', { type: 'button', class: 'step-btn', 'aria-label': 'More rounds', onclick: function () { step(5); } }, h('span', { class: 'glyph-plus', 'aria-hidden': 'true' })))));
+      var startBtn = h('button', { type: 'button', class: 'btn btn-accent btn-big', id: 'online-start-btn', text: seated.length < 2 ? 'Waiting for players' : 'Start the game', onclick: function () {
+        var r = online; startBtn.disabled = true;
+        server({ action: 'start', code: r.code, token: r.token, rounds: setup.rounds }).then(function (res) { if (online === r) onRoom(res); },
+          function (e) { startBtn.disabled = false; onlineNote(e.message); });
+      } });
+      startBtn.disabled = seated.length < 2;
+      el.onlinePanel.appendChild(startBtn);
+    } else {
+      el.onlinePanel.appendChild(h('p', { class: 'lobby-wait', text: 'Waiting for ' + (host ? host.name : 'the host') + ' to start the game.' }));
+    }
+    el.onlinePanel.appendChild(h('button', { type: 'button', class: 'btn btn-wide', id: 'leave-room-btn', text: 'Leave this game', onclick: function () {
+      var r = online;
+      server({ action: 'leave', code: r.code, token: r.token }).catch(function () {});
+      leaveOnlineLocally(); setup.mode = 'online'; renderMode();
+    } }));
+  }
+
+  /* Come back to a game after a reload, or open a shared link. */
+  function resumeOnline() {
+    var m = /[?&]room=([A-Za-z0-9]{4,8})/.exec(window.location.search);
+    var urlCode = m ? m[1].toUpperCase() : '';
+    var saved = store(ROOM_KEY);
+    var invite = function () { if (urlCode) { setup.mode = 'online'; setup.joinCode = urlCode; renderMode(); } };
+    if (saved && saved.code && saved.token && (!urlCode || urlCode === saved.code)) {
+      server({ action: 'get', code: saved.code, token: saved.token }).then(function (res) {
+        var p = typeof res.seat === 'number' ? res.room.players[res.seat] : null;
+        if (state || online) return;
+        if (!p || p.gone || res.room.status === 'over') { store(ROOM_KEY, null); invite(); return; }
+        enterRoom(res, saved.token);
+      }, function () { store(ROOM_KEY, null); invite(); });
+    } else invite();
+  }
+
 
   function init() {
     DATA = window.GAME_DATA;
@@ -1047,6 +1507,10 @@
     el.destWrap = $('dest-wrap'); el.destList = $('dest-list'); el.turnLast = $('turn-last');
     el.scoreList = $('score-list'); el.stockTotal = $('stock-total');
     el.collectionBtn = $('collection-btn');
+    el.modeLocal = $('mode-local'); el.modeOnline = $('mode-online');
+    el.localPanel = $('local-panel'); el.onlinePanel = $('online-panel');
+    el.turnTimer = h('p', { class: 'turn-timer', hidden: 'hidden' });
+    if (el.turnPrompt && el.turnPrompt.parentNode) el.turnPrompt.parentNode.insertBefore(el.turnTimer, el.turnPrompt.nextSibling);
 
     if (!el.app || !DATA || !Engine) {
       if (window.console) console.error('Museum Line: missing page shell, GAME_DATA or Engine.');
@@ -1070,8 +1534,12 @@
     el.startBtn.addEventListener('click', startGame);
     el.restartBtn.addEventListener('click', confirmRestart);
     el.collectionBtn.addEventListener('click', showCollections);
+    if (el.modeLocal) el.modeLocal.addEventListener('click', function () { setMode('local'); });
+    if (el.modeOnline) el.modeOnline.addEventListener('click', function () { setMode('online'); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && online) refreshRoom(); });
 
     showSetup();
+    resumeOnline();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

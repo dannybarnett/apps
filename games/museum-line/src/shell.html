@@ -18,7 +18,7 @@
           <span style="background:#EE352E">M</span><span style="background:#0039A6">U</span><span style="background:#00933C">S</span><span style="background:#FF6319">E</span><span style="background:#B933AD">U</span><span style="background:#996633">M</span>
         </div>
         <h2 id="setup-title">Ride the subway. Collect the treasures.</h2>
-        <p>A board game for 2 to 6 players sharing one screen. Start at Grand Central, roll your way to 21 New York City museums, and bring home the most treasures.</p>
+        <p>A board game for 2 to 6 players, on one screen or each on your own. Start at Grand Central, roll your way to 21 New York City museums, and bring home the most treasures.</p>
       </div>
 
       <div class="setup-grid">
@@ -27,6 +27,14 @@
           <div class="card-band">Who is playing</div>
           <div class="card-pad">
 
+            <div class="mode-picker" role="group" aria-label="How to play together">
+              <button type="button" id="mode-local" class="mode-btn" aria-pressed="true">One screen</button>
+              <button type="button" id="mode-online" class="mode-btn" aria-pressed="false">Online</button>
+            </div>
+
+            <div id="online-panel" class="online-panel" hidden></div>
+
+            <div id="local-panel" class="local-panel">
             <div class="field">
               <span class="field-label" id="count-label">Players</span>
               <div id="count-picker" class="count-picker" role="group" aria-labelledby="count-label"></div>
@@ -46,6 +54,7 @@
 
             <p id="setup-note" class="setup-note" hidden></p>
             <button type="button" id="start-btn" class="btn btn-accent btn-big">Start the game</button>
+            </div>
           </div>
         </div>
 

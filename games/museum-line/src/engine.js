@@ -121,6 +121,7 @@
   function finish(state, previous) {
     var best = -1, winners = [], i;
     for (i = 0; i < state.players.length; i++) {
+      if (state.players[i].left) { continue; }
       var c = state.players[i].treasures.length;
       if (c > best) { best = c; winners = [state.players[i].id]; }
       else if (c === best) { winners.push(state.players[i].id); }
@@ -142,18 +143,57 @@
 
   // Ends the current turn. `event` is the event that describes what just happened;
   // it stays as lastEvent unless the game ends (then it is kept as lastEvent.previous).
+  function activeCount(state) {
+    var n = 0;
+    for (var i = 0; i < state.players.length; i++) { if (!state.players[i].left) { n++; } }
+    return n;
+  }
+
+  // Players who have left the game are passed over.
   function passTurn(state, event) {
     state.lastEvent = event;
     state.destinations = [];
-    if (totalStock(state) === 0) { return finish(state, event); }
-    var next = state.current + 1;
-    if (next >= state.players.length) {
-      if (state.round + 1 > state.maxRounds) { return finish(state, event); }
-      next = 0;
-      state.round += 1;
-    }
+    state.pick = null;
+    if (totalStock(state) === 0 || activeCount(state) === 0) { return finish(state, event); }
+    var next = state.current, guard = 0;
+    do {
+      next += 1;
+      if (next >= state.players.length) {
+        if (state.round + 1 > state.maxRounds) { return finish(state, event); }
+        next = 0;
+        state.round += 1;
+      }
+      guard += 1;
+    } while (state.players[next].left && guard <= state.players.length * 2);
     state.current = next;
     state.phase = "roll";
+    return state;
+  }
+
+  // The current player's turn is given up (used when a player runs out of time).
+  function skipTurn(state) {
+    if (state.phase === "over") { fail("skipTurn is not valid once the game is over"); }
+    var me = state.players[state.current];
+    return passTurn(state, { type: "skipped", player: me.id, roll: null, station: me.station, museum: null, treasures: [] });
+  }
+
+  // A player leaves for good: their treasures go back to the museums they came from.
+  function leaveGame(state, playerId) {
+    if (state.phase === "over") { fail("leaveGame is not valid once the game is over"); }
+    var who = null, i;
+    for (i = 0; i < state.players.length; i++) { if (state.players[i].id === playerId) { who = state.players[i]; } }
+    if (!who) { fail("leaveGame: no player with id " + playerId); }
+    if (who.left) { fail("leaveGame: that player has already left"); }
+    var returned = who.treasures;
+    for (i = 0; i < returned.length; i++) {
+      state.stock[returned[i].museum].push({ name: returned[i].name, note: returned[i].note });
+    }
+    who.treasures = [];
+    who.left = true;
+    var event = { type: "left", player: who.id, roll: null, station: who.station, museum: null, treasures: returned };
+    if (activeCount(state) < 2) { state.destinations = []; state.pick = null; return finish(state, event); }
+    if (state.players[state.current].id === who.id) { return passTurn(state, event); }
+    state.lastEvent = event;
     return state;
   }
 
@@ -334,6 +374,8 @@
     rollCollect: rollCollect,
     chooseTreasures: chooseTreasures,
     pickRandom: pickRandom,
+    skipTurn: skipTurn,
+    leaveGame: leaveGame,
     standings: standings,
     neighbours: neighbours,
     destinationsFrom: destinationsFrom
