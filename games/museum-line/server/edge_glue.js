@@ -27,6 +27,11 @@ const store = {
     const rows = await r.json();
     return rows.length === 1;
   },
+  async count() {
+    const r = await fetch(TABLE + "?select=code", { method: "HEAD", headers: { ...AUTH, Prefer: "count=exact", Range: "0-0" } });
+    const total = Number((r.headers.get("content-range") || "").split("/")[1]);
+    return total >= 0 ? total : 0;
+  },
   async cleanup(before) {
     await fetch(TABLE + "?updated_at=lt." + encodeURIComponent(before), { method: "DELETE", headers: AUTH });
   }
@@ -50,8 +55,13 @@ Deno.serve(async (req) => {
   const headers = { ...cors(req), "Content-Type": "application/json", "Cache-Control": "no-store" };
   if (req.method === "OPTIONS") return new Response("ok", { headers });
   if (req.method !== "POST") return new Response(JSON.stringify({ ok: false, error: "Use POST." }), { status: 405, headers });
+  // Requests are tiny; anything large is refused before it is read as JSON.
   let body = null;
-  try { body = await req.json(); } catch (_e) { body = null; }
+  try {
+    const raw = await req.text();
+    if (raw.length > 4000) return new Response(JSON.stringify({ ok: false, error: "Request too large." }), { status: 413, headers });
+    body = JSON.parse(raw);
+  } catch (_e) { body = null; }
   const out = await handle(body);
   return new Response(JSON.stringify(out.body), { status: out.status, headers });
 });

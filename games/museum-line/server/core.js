@@ -20,6 +20,8 @@ function createReferee(deps) {
   var MAX_PLAYERS = 6, MIN_ROUNDS = 5, MAX_ROUNDS = 60;
   var TURN_SECONDS = 90;                // time allowed for each step of a turn
   var KEEP_DAYS = 7;                    // a room is kept this long after its last move
+  var MAX_SEATS = 24;                   // seats ever handed out in one room, counting players who left
+  var MAX_ROOMS = 5000;                 // rooms kept at once, so nobody can fill the database
 
   function fail(status, message) { var e = new Error(message); e.status = status; throw e; }
 
@@ -105,6 +107,7 @@ function createReferee(deps) {
   var actions = {
     async create(req) {
       try { await store.cleanup(iso(now() - KEEP_DAYS * 86400000)); } catch (e) { /* best effort */ }
+      if (store.count && (await store.count()) >= MAX_ROOMS) fail(503, 'Too many games are in progress right now. Please try again later.');
       var room = {
         code: '', version: 1, status: 'lobby', rounds: clampRounds(req.rounds), turnSeconds: TURN_SECONDS,
         players: [], state: null, turnDeadline: null, createdAt: iso(now())
@@ -134,7 +137,7 @@ function createReferee(deps) {
       if (me && !me.gone) return reply(row, { seat: me.seat, token: req.token });       // already seated: rejoin
       if (room.status !== 'lobby') fail(403, 'That game has already started, so new players cannot join.');
       var seated = room.players.filter(function (p) { return !p.gone; });
-      if (seated.length >= MAX_PLAYERS) fail(403, 'That game is full.');
+      if (seated.length >= MAX_PLAYERS || room.players.length >= MAX_SEATS) fail(403, 'That game is full.');
       var seat = room.players.length;
       room.players.push({ seat: seat, name: cleanName(req.name, 'Player ' + (seated.length + 1)), color: freeColor(room, req.color), host: false, gone: false, pid: null });
       var tok = token();
@@ -228,8 +231,9 @@ function createReferee(deps) {
 
   return async function handle(req) {
     try {
-      req = req || {};
-      var fn = actions[req.action];
+      if (!req || typeof req !== 'object' || Array.isArray(req)) req = {};
+      // Only our own action names: never something inherited such as "constructor".
+      var fn = typeof req.action === 'string' && Object.prototype.hasOwnProperty.call(actions, req.action) ? actions[req.action] : null;
       if (!fn) fail(400, 'Unknown request.');
       return await fn(req);
     } catch (e) {

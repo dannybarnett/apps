@@ -136,6 +136,37 @@ test('two moves at once: the second is refused, not lost', async function () {
   assert.deepStrictEqual(codes, [200, 409]);
 });
 
+test('odd requests are refused cleanly', async function () {
+  var g = await setup();
+  var bad = ['constructor', 'toString', '__proto__', 'hasOwnProperty', '', null, 5, { a: 1 }];
+  for (var i = 0; i < bad.length; i++) {
+    var r = await g.handle({ action: bad[i], code: g.code });
+    assert.strictEqual(r.status, 400, 'action ' + String(bad[i]));
+    assert.strictEqual(r.body.ok, false);
+  }
+  assert.strictEqual((await g.handle('hello')).status, 400);
+  assert.strictEqual((await g.handle([1, 2])).status, 400);
+  var odd = await g.handle({ action: 'get', code: "x' or 1=1 --", token: { $ne: null } });
+  assert.strictEqual(odd.status, 404, 'a strange code finds nothing');
+  var peek = await g.handle({ action: 'get', code: g.code });
+  assert.strictEqual(JSON.stringify(peek.body).indexOf(g.a.token), -1, 'seat tokens never appear in replies');
+  assert.strictEqual(JSON.stringify(peek.body).indexOf('seats'), -1);
+  var hack = await g.handle({ action: 'act', code: g.code, token: 'guess', type: 'rollMove' });
+  assert.strictEqual(hack.status, 403, 'no move without a real seat token');
+});
+
+test('one room cannot grow without limit', async function () {
+  var g = await setup();
+  var last = null;
+  for (var i = 0; i < 40; i++) {
+    var j = await g.handle({ action: 'join', code: g.code, name: 'P' + i });
+    last = j.status;
+    if (j.status !== 200) break;
+    await g.handle({ action: 'leave', code: g.code, token: j.body.token });
+  }
+  assert.strictEqual(last, 403, 'joining and leaving over and over is cut off');
+});
+
 (async function () {
   for (var k = 0; k < tests.length; k++) {
     try { await tests[k][1](); passed++; console.log('ok   ' + tests[k][0]); }
