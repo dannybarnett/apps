@@ -289,10 +289,10 @@ test("choosing treasures: a roll below the stock opens a pick phase and the play
   Engine.rollCollect(s);
   assert.strictEqual(s.phase, "pick"); assert.deepStrictEqual(s.pick, { museum: "FRK", allowance: 2 });
   assert.strictEqual(s.current, 0); assert.strictEqual(s.lastEvent.type, "rolledCollect");
-  assert.throws(function () { Engine.chooseTreasures(s, []); }, /between 1 and 2/);
-  assert.throws(function () { Engine.chooseTreasures(s, [names[0], names[1], names[2]]); }, /between 1 and 2/);
+  assert.throws(function () { Engine.chooseTreasures(s, []); }, /exactly 2/);
+  assert.throws(function () { Engine.chooseTreasures(s, [names[0], names[1], names[2]]); }, /exactly 2/);
   assert.throws(function () { Engine.chooseTreasures(s, [names[0], names[0]]); }, /named twice/);
-  assert.throws(function () { Engine.chooseTreasures(s, ["Not a treasure"]); }, /not available/);
+  assert.throws(function () { Engine.chooseTreasures(s, ["Not a treasure", names[0]]); }, /not available/);
   assert.throws(function () { Engine.rollMove(s); }, /phase/);
   assert.strictEqual(s.stock.FRK.length, 6, "failed picks change nothing");
   Engine.chooseTreasures(s, [names[4], names[1]]);
@@ -302,12 +302,15 @@ test("choosing treasures: a roll below the stock opens a pick phase and the play
   assert.strictEqual(s.lastEvent.type, "collected"); assert.strictEqual(s.lastEvent.roll, 2);
 });
 
-test("choosing treasures: a player may take fewer than the roll; a roll that covers the stock takes all with no pick phase", function () {
+test("choosing treasures: the whole roll must be used; a roll that covers the stock takes all with no pick phase", function () {
   var s = game(2, dice(3, 5));
   Engine.rollMove(s); Engine.chooseMove(s, destIndex(s, "lex68"));
   Engine.rollCollect(s);
-  Engine.chooseTreasures(s, [s.stock.FRK[0].name]);
-  assert.strictEqual(s.players[0].treasures.length, 1); assert.strictEqual(s.stock.FRK.length, 5);
+  assert.throws(function () { Engine.chooseTreasures(s, [s.stock.FRK[0].name]); }, /exactly 5/);
+  assert.throws(function () { Engine.chooseTreasures(s, s.stock.FRK.map(function (t) { return t.name; })); }, /exactly 5/);
+  assert.strictEqual(s.phase, "pick"); assert.strictEqual(s.players[0].treasures.length, 0);
+  Engine.chooseTreasures(s, s.stock.FRK.slice(0, 5).map(function (t) { return t.name; }));
+  assert.strictEqual(s.players[0].treasures.length, 5); assert.strictEqual(s.stock.FRK.length, 1);
   var s2 = game(2, dice(3, 6));
   Engine.rollMove(s2); Engine.chooseMove(s2, destIndex(s2, "lex68"));
   Engine.rollCollect(s2);

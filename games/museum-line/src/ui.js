@@ -552,7 +552,7 @@
       el.turnActions.appendChild(h('button', { type: 'button', class: 'btn btn-accent', id: 'roll-treasure-btn', text: 'Roll for treasures', onclick: doRollCollect }));
     } else if (state.phase === 'pick') {
       setDie(state.roll);
-      el.turnPrompt.textContent = 'You rolled ' + state.roll + '. Choose up to ' + plural(state.roll, 'treasure', 'treasures') + ' to take.';
+      el.turnPrompt.textContent = 'You rolled ' + state.roll + '. Choose ' + plural(state.roll, 'treasure', 'treasures') + ' to take.';
       el.turnActions.appendChild(h('button', { type: 'button', class: 'btn btn-accent', id: 'pick-treasure-btn', text: 'Choose treasures', onclick: openPicker }));
     }
   }
@@ -754,7 +754,7 @@
       if (state.phase === 'pick') {
         busy = false;
         render();
-        announce(p.name + ' rolled ' + roll + '. Choose up to ' + plural(roll, 'treasure', 'treasures') + '.');
+        announce(p.name + ' rolled ' + roll + '. Choose ' + plural(roll, 'treasure', 'treasures') + '.');
         openPicker();
         return;
       }
@@ -799,8 +799,9 @@
     function refresh() {
       counter.textContent = chosen.length + ' of ' + allow + ' chosen';
       counter.classList.toggle('is-full', chosen.length === allow);
-      takeBtn.disabled = chosen.length === 0;
-      takeBtn.textContent = chosen.length === 0 ? 'Choose a treasure' : 'Take ' + plural(chosen.length, 'treasure', 'treasures');
+      var more = allow - chosen.length;
+      takeBtn.disabled = more !== 0;
+      takeBtn.textContent = more > 0 ? 'Choose ' + more + ' more' : 'Take ' + plural(allow, 'treasure', 'treasures');
     }
 
     var cards = shelf.map(function (t) {
@@ -817,7 +818,7 @@
         } else if (chosen.length >= allow) {
           sfx('full');
           counter.classList.remove('is-nudge'); void counter.offsetWidth; counter.classList.add('is-nudge');
-          announce('You can take ' + allow + ' at most. Put one back to choose another.');
+          announce('You can take ' + allow + '. Put one back to choose another.');
           return;
         } else {
           chosen.push(t.name); btn.setAttribute('aria-pressed', 'true'); sfx('select', chosen.length - 1);
@@ -842,7 +843,7 @@
     }
 
     counter = h('p', { class: 'pick-counter', 'aria-live': 'polite' });
-    takeBtn = h('button', { type: 'button', class: 'btn btn-accent', onclick: function () { if (chosen.length) decide(chosen.slice()); } });
+    takeBtn = h('button', { type: 'button', class: 'btn btn-accent', onclick: function () { if (chosen.length === allow) decide(chosen.slice()); } });
     luckyBtn = h('button', { type: 'button', class: 'btn', text: 'Surprise me', onclick: function () { decide(null); } });
 
     modal = openModal({
@@ -851,7 +852,7 @@
       size: 'wide',
       body: [
         h('div', { class: 'pick-lead' },
-          h('p', { text: 'You rolled ' + allow + '. Take up to ' + plural(allow, 'treasure', 'treasures') + ' from the ' + shelf.length + ' still here.' }),
+          h('p', { text: 'You rolled ' + allow + '. Choose ' + plural(allow, 'treasure', 'treasures') + ' from the ' + shelf.length + ' still here.' }),
           counter),
         h('ul', { class: 'pick-grid' }, cards)
       ],

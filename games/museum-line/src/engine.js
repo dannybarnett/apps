@@ -333,11 +333,12 @@
   }
 
   // Phase "pick": the player chooses which treasures to take, by name.
-  // Between 1 and state.pick.allowance distinct treasures still in the museum.
+  // Exactly state.pick.allowance distinct treasures still in the museum: the whole
+  // roll must be used (the pick phase only happens when the museum holds more than the roll).
   function chooseTreasures(state, names) {
     if (state.phase !== "pick" || !state.pick) { fail("chooseTreasures is only valid in phase \"pick\" (phase is \"" + state.phase + "\")"); }
-    if (!Array.isArray(names) || names.length < 1 || names.length > state.pick.allowance) {
-      fail("chooseTreasures needs between 1 and " + state.pick.allowance + " treasure names");
+    if (!Array.isArray(names) || names.length !== state.pick.allowance) {
+      fail("chooseTreasures needs exactly " + state.pick.allowance + " treasure names");
     }
     var shelf = state.stock[state.pick.museum], seen = {};
     for (var i = 0; i < names.length; i++) {
