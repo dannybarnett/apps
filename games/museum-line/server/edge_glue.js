@@ -11,6 +11,13 @@ const store = {
     const rows = await r.json();
     return rows[0] || null;
   },
+  // Just the version number: the cheap answer to "has anything changed?".
+  async version(code) {
+    const r = await fetch(TABLE + "?code=eq." + encodeURIComponent(code) + "&select=version", { headers: AUTH });
+    if (!r.ok) throw new Error("version failed " + r.status);
+    const rows = await r.json();
+    return rows[0] ? rows[0].version : null;
+  },
   async insert(row) {
     const r = await fetch(TABLE, { method: "POST", headers: { ...AUTH, Prefer: "return=minimal" }, body: JSON.stringify(row) });
     if (r.status === 409) return false;

@@ -124,6 +124,13 @@ function createReferee(deps) {
     },
 
     async get(req) {
+      // "Anything new?" is asked constantly, so answer it from the version number alone
+      // and read the whole game only when it has changed.
+      if (req.since && store.version) {
+        var ver = await store.version(cleanCode(req.code));
+        if (ver === null) fail(404, 'No game was found with that code. It may have expired.');
+        if (Number(req.since) === ver) return { status: 200, body: { ok: true, unchanged: true, version: ver, serverNow: iso(now()) } };
+      }
       var row = await need(req.code);
       if (req.since && Number(req.since) === row.version) return { status: 200, body: { ok: true, unchanged: true, version: row.version, serverNow: iso(now()) } };
       var me = seatFor(row, req.token);

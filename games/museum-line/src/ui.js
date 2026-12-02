@@ -1183,6 +1183,7 @@
     if (!online || online.lobby || !state || state.phase === 'over') { el.turnTimer.hidden = true; return; }
     var t = timeLeft(), mine = myTurn();
     el.turnTimer.hidden = false;
+    if (pollPaused) { el.turnTimer.classList.remove('is-low'); el.turnTimer.textContent = 'Paused to save data. Tap anywhere to catch up.'; return; }
     el.turnTimer.classList.toggle('is-low', t <= 15);
     if (t > 0) {
       var s = Math.ceil(t);
@@ -1193,19 +1194,54 @@
     }
   }
 
+  /* How long to wait before asking the server again. Every ask costs a little, and tabs get
+     left open, so the page slows down when nothing is happening and then stops altogether
+     until someone touches it. null means "do not ask". */
+  var lastActive = Date.now(), pollPaused = false;
+  function pollDelay() {
+    if (!online) return null;
+    if (!online.lobby && state && state.phase === 'over') return null;   // finished: nothing more to fetch
+    var idle = Date.now() - lastActive;
+    if (idle > 15 * 60000) return null;
+    if (idle > 5 * 60000) return 15000;
+    if (idle > 60000) return 5000;
+    return online.lobby || !myTurn() ? 1500 : 2500;
+  }
+
+  function setPaused(flag) {
+    if (pollPaused === flag) return;
+    pollPaused = flag;
+    if (online && online.lobby) onlineNote(flag ? 'Paused to save data. Tap anywhere to refresh.' : '');
+    updateTimer();
+  }
+
+  function schedule(rightNow) {
+    clearTimeout(pollTimer); pollTimer = null;
+    var delay = pollDelay();
+    setPaused(delay === null && !!online && (online.lobby || !state || state.phase !== 'over'));
+    if (delay === null) return;
+    pollTimer = setTimeout(function () {
+      if (!online) return;
+      if (document.hidden) { schedule(); return; }
+      var again = function () { schedule(); };
+      refreshRoom().then(again, again);
+    }, rightNow ? 0 : delay);
+  }
+
+  /* Someone touched the page, or came back to it: catch up straight away if we had slowed down. */
+  function nudge() {
+    var slow = pollPaused || Date.now() - lastActive > 60000;
+    lastActive = Date.now();
+    if (online && slow) schedule(true);
+  }
+
   function startOnlineLoops() {
     stopOnlineLoops();
+    lastActive = Date.now();
     tickTimer = setInterval(updateTimer, 1000);
-    (function loop() {
-      var delay = !online ? 0 : (online.lobby || !myTurn() ? 1500 : 2500);
-      pollTimer = setTimeout(function () {
-        if (!online) return;
-        if (document.hidden) { loop(); return; }
-        refreshRoom().then(loop, loop);
-      }, delay);
-    })();
+    schedule();
   }
-  function stopOnlineLoops() { clearTimeout(pollTimer); clearInterval(tickTimer); pollTimer = tickTimer = null; }
+  function stopOnlineLoops() { clearTimeout(pollTimer); clearInterval(tickTimer); pollTimer = tickTimer = null; pollPaused = false; }
 
   function refreshRoom() {
     if (!online) return Promise.resolve();
@@ -1213,6 +1249,7 @@
     return server({ action: 'get', code: me.code, token: me.token, since: me.version }).then(function (res) {
       if (online !== me) return;
       if (res.serverNow) online.skew = Date.parse(res.serverNow) - Date.now();
+      if (!res.unchanged) lastActive = Date.now();
       onRoom(res);
       pump();
     }, function (e) {
@@ -1552,7 +1589,9 @@
     el.collectionBtn.addEventListener('click', showCollections);
     if (el.modeLocal) el.modeLocal.addEventListener('click', function () { setMode('local'); });
     if (el.modeOnline) el.modeOnline.addEventListener('click', function () { setMode('online'); });
-    document.addEventListener('visibilitychange', function () { if (!document.hidden && online) refreshRoom(); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && online) { lastActive = Date.now(); schedule(true); } });
+    document.addEventListener('pointerdown', nudge, true);
+    document.addEventListener('keydown', nudge, true);
 
     showSetup();
     resumeOnline();

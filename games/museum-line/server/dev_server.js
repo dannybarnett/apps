@@ -8,6 +8,7 @@ var rows = {};
 var clockSkew = 0;
 var store = {
   async load(c) { return rows[c] ? JSON.parse(JSON.stringify(rows[c])) : null; },
+  async version(c) { return rows[c] ? rows[c].version : null; },
   async insert(r) { if (rows[r.code]) return false; rows[r.code] = JSON.parse(JSON.stringify(r)); return true; },
   async update(r, v) { if (!rows[r.code] || rows[r.code].version !== v) return false; rows[r.code] = JSON.parse(JSON.stringify(r)); return true; },
   async cleanup() {}

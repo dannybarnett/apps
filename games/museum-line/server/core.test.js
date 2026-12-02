@@ -8,8 +8,9 @@ var createReferee = require('./core.js').createReferee;
 function memoryStore() {
   var rows = {};
   return {
-    rows: rows,
-    async load(code) { return rows[code] ? JSON.parse(JSON.stringify(rows[code])) : null; },
+    rows: rows, loads: 0,
+    async load(code) { this.loads++; return rows[code] ? JSON.parse(JSON.stringify(rows[code])) : null; },
+    async version(code) { return rows[code] ? rows[code].version : null; },
     async insert(row) { if (rows[row.code]) return false; rows[row.code] = JSON.parse(JSON.stringify(row)); return true; },
     async update(row, expected) {
       if (!rows[row.code] || rows[row.code].version !== expected) return false;
@@ -165,6 +166,21 @@ test('one room cannot grow without limit', async function () {
     await g.handle({ action: 'leave', code: g.code, token: j.body.token });
   }
   assert.strictEqual(last, 403, 'joining and leaving over and over is cut off');
+});
+
+test('a quiet "anything new?" check never reads the whole game', async function () {
+  var g = await setup();
+  var v = (await g.handle({ action: 'get', code: g.code })).body.version;
+  var before = g.store.loads;
+  for (var i = 0; i < 20; i++) {
+    var r = await g.handle({ action: 'get', code: g.code, token: g.a.token, since: v });
+    assert.strictEqual(r.body.unchanged, true);
+  }
+  assert.strictEqual(g.store.loads, before, 'no full reads while nothing changes');
+  await g.handle({ action: 'start', code: g.code, token: g.a.token });
+  var fresh = await g.handle({ action: 'get', code: g.code, token: g.a.token, since: v });
+  assert.strictEqual(fresh.body.version, v + 1); assert.ok(fresh.body.room.state);
+  assert.strictEqual((await g.handle({ action: 'get', code: 'ZZZZZ', since: 3 })).status, 404);
 });
 
 (async function () {
