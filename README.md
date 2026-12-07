@@ -5,11 +5,13 @@ Source for apps.dannybarnett.com, hosted on Vercel. Each app is served under its
 | Path | App |
 | --- | --- |
 | `/museum-line/` | Museum Line, a board game about New York City museums |
+| `/deconstruct-reconstruct/` | Deconstruct and Reconstruct, a photograph cut into squares that swap places at random |
 
 ## Layout
 
 - `public/`: what Vercel serves (no build step). `public/index.html` is the landing page.
 - `games/museum-line/`: the game's source, data and image licence records.
+- `public/deconstruct-reconstruct/`: Deconstruct and Reconstruct. One hand-written page, no build step: edit `index.html` directly.
 - `vercel.json`: serves `public/`, adds trailing slashes so relative paths work.
 
 ## Museum Line
@@ -32,3 +34,9 @@ public domain scans on Wikimedia Commons) or Creative Commons photos from Wikime
 the credit line is required by the licence. The research records, with source pages and licences,
 are in `games/museum-line/docs/manifest_*.json`. Treasures without a clearly licensed image show
 an original icon.
+
+## Deconstruct and Reconstruct
+
+A single page that runs entirely in the browser; photos are never uploaded. It works within the
+site's Content-Security-Policy as it stands: system fonts only, and photos are read as `data:`
+addresses (a `blob:` address would be blocked by `img-src`).

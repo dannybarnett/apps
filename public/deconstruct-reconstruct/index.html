@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Deconstruct and Reconstruct</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="Load a photograph, cut it into squares, and watch each square trade places with a random partner, one swap at a time.">
+<link rel="canonical" href="https://apps.dannybarnett.com/deconstruct-reconstruct/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Deconstruct and Reconstruct">
+<meta property="og:description" content="Cut a photograph into squares and watch them trade places at random, one swap at a time.">
+<meta property="og:url" content="https://apps.dannybarnett.com/deconstruct-reconstruct/">
+<style>
+/* Layout: a studio wall. The picture hangs large on the left; a narrow control rail sits beside it and stacks underneath on a phone. */
+/* Fonts are system fonts on purpose: the site's Content-Security-Policy allows no outside hosts. */
+:root {
+  --bg: #eef0f2;
+  --panel: #ffffff;
+  --fg: #171b21;
+  --muted: #5b6470;
+  --line: #d3d8de;
+  --accent: #0f6e8c;
+  --accent-fg: #ffffff;
+  --ground: #101317;
+  --display: "Avenir Next", "Helvetica Neue", "Segoe UI", Arial, sans-serif;
+  --body: system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171b; --panel: #1c2026; --fg: #e9ecef; --muted: #98a2ae;
+    --line: #2f353d; --accent: #58b8d6; --accent-fg: #06222c; --ground: #08090b;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg); color: var(--fg);
+  font-family: var(--body); font-size: 15px; line-height: 1.5;
+  padding-top: max(24px, env(safe-area-inset-top, 0px));
+  padding-bottom: max(24px, env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+header { display: flex; flex-direction: column; gap: 4px; }
+.home { color: var(--muted); font-size: 0.8rem; text-decoration: none; align-self: flex-start; }
+.home:hover, .home:focus-visible { color: var(--fg); text-decoration: underline; }
+h1 { font-family: var(--display); font-weight: 600; font-size: 1.7rem; line-height: 1.15; margin: 0; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); max-width: 62ch; }
+.studio { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; align-items: start; }
+@media (max-width: 760px) { .studio { grid-template-columns: minmax(0, 1fr); } }
+.stage {
+  min-width: 0; background: var(--ground); border-radius: 6px; padding: 12px;
+  display: flex; flex-direction: column; gap: 10px; align-items: center;
+  outline: 2px dashed transparent; outline-offset: 3px;
+}
+.stage.drop { outline-color: var(--accent); }
+canvas { display: block; max-width: 100%; height: auto; max-height: 72vh; }
+.status {
+  align-self: stretch; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  color: #aab3bd; font-size: 0.8rem; font-variant-numeric: tabular-nums;
+}
+.bar { align-self: stretch; height: 3px; background: #2a3038; border-radius: 2px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: #58b8d6; }
+.rail { display: flex; flex-direction: column; gap: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; }
+.field { display: flex; flex-direction: column; gap: 8px; }
+.label { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.seg label { position: relative; }
+.seg input { position: absolute; opacity: 0; inset: 0; }
+.seg span {
+  display: block; text-align: center; padding: 8px 0; border: 1px solid var(--line); border-radius: 4px;
+  cursor: pointer; font-variant-numeric: tabular-nums; font-weight: 500;
+}
+.seg input:checked + span { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.seg input:focus-visible + span, button:focus-visible, .file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.row { display: flex; justify-content: space-between; align-items: baseline; }
+.val { font-variant-numeric: tabular-nums; font-weight: 500; }
+button, .file {
+  font: inherit; font-weight: 600; border-radius: 4px; padding: 10px 14px; cursor: pointer;
+  border: 1px solid var(--line); background: transparent; color: var(--fg); text-align: center;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+button:disabled { opacity: 0.5; cursor: default; }
+.file { position: relative; display: block; }
+.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.actions { display: flex; flex-direction: column; gap: 8px; }
+.note { font-size: 0.8rem; color: var(--muted); margin: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="home" href="/">Apps</a>
+    <h1>Deconstruct and Reconstruct</h1>
+    <p>Load a photograph. It is cut into squares, and each square trades places with one other square chosen at random, one swap at a time.</p>
+  </header>
+
+  <div class="studio">
+    <div class="stage" id="stage">
+      <canvas id="view" width="960" height="640" aria-label="Artwork"></canvas>
+      <div class="bar"><i id="bar"></i></div>
+      <div class="status"><span id="what">Sample picture</span><span id="count"></span></div>
+    </div>
+
+    <div class="rail">
+      <div class="field">
+        <span class="label">Photograph</span>
+        <label class="file">Choose a photo<input type="file" id="file" accept="image/*"></label>
+        <p class="note">Or drop an image onto the picture. Your photo stays in this browser.</p>
+      </div>
+
+      <div class="field">
+        <span class="label">Square size (pixels)</span>
+        <div class="seg" role="radiogroup" aria-label="Square size">
+          <label><input type="radio" name="tile" id="t8" value="8"><span>8</span></label>
+          <label><input type="radio" name="tile" id="t16" value="16"><span>16</span></label>
+          <label><input type="radio" name="tile" id="t32" value="32" checked><span>32</span></label>
+          <label><input type="radio" name="tile" id="t64" value="64"><span>64</span></label>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="row"><span class="label">Running time</span><span class="val" id="durVal">12 s</span></div>
+        <input type="range" id="dur" min="5" max="20" step="1" value="12" aria-label="Running time in seconds">
+      </div>
+
+      <div class="actions">
+        <button class="primary" id="play">Start</button>
+        <button id="reset">Show original</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var MAX = 1024;
+  var view = document.getElementById('view'), vx = view.getContext('2d');
+  var full = document.createElement('canvas');   // scaled source photo
+  var src = document.createElement('canvas');    // cropped to whole squares
+  var state = document.createElement('canvas');  // current arrangement
+  var sx = state.getContext('2d');
+  var T = 32, cols = 0, rows = 0, pairs = [], done = 0;
+  var running = false, finished = false, start = 0, raf = 0;
+  var label = 'Sample picture';
+  var $ = function (id) { return document.getElementById(id); };
+  var ground = getComputedStyle(document.documentElement).getPropertyValue('--ground').trim() || '#101317';
+
+  function sample() {
+    full.width = 960; full.height = 640;
+    var c = full.getContext('2d');
+    var g = c.createLinearGradient(0, 0, 0, 640);
+    g.addColorStop(0, '#1b2a52'); g.addColorStop(0.55, '#e0705a'); g.addColorStop(1, '#f6c56b');
+    c.fillStyle = g; c.fillRect(0, 0, 960, 640);
+    c.fillStyle = '#fff1c9'; c.beginPath(); c.arc(640, 330, 90, 0, 7); c.fill();
+    var hills = [['#3b4f7a', 420, 60], ['#27375c', 480, 45], ['#131c33', 550, 30]];
+    hills.forEach(function (h, k) {
+      c.fillStyle = h[0]; c.beginPath(); c.moveTo(0, 640);
+      for (var x = 0; x <= 960; x += 8) c.lineTo(x, h[1] + Math.sin(x / (90 - k * 15) + k * 2) * h[2] + Math.sin(x / 31 + k) * 8);
+      c.lineTo(960, 640); c.fill();
+    });
+  }
+
+  function rebuild() {
+    cancelAnimationFrame(raf); running = false; finished = false; done = 0;
+    cols = Math.floor(full.width / T); rows = Math.floor(full.height / T);
+    var w = cols * T, h = rows * T;
+    src.width = state.width = view.width = w; src.height = state.height = view.height = h;
+    src.getContext('2d').drawImage(full, Math.floor((full.width - w) / 2), Math.floor((full.height - h) / 2), w, h, 0, 0, w, h);
+    sx.drawImage(src, 0, 0);
+    var n = cols * rows, idx = new Uint32Array(n), i, j, t;
+    for (i = 0; i < n; i++) idx[i] = i;
+    for (i = n - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
+    pairs = [];
+    for (i = 0; i + 1 < n; i += 2) pairs.push([idx[i], idx[i + 1]]);
+    draw(0, null);
+    $('play').textContent = 'Start'; $('bar').style.width = '0';
+    $('what').textContent = label + ', ' + cols + ' by ' + rows + ' squares';
+    $('count').textContent = pairs.length + ' swaps ready';
+  }
+
+  function px(i) { return (i % cols) * T; }
+  function py(i) { return Math.floor(i / cols) * T; }
+
+  function commit(p) {
+    var ax = px(p[0]), ay = py(p[0]), bx = px(p[1]), by = py(p[1]);
+    sx.drawImage(src, ax, ay, T, T, bx, by, T, T);
+    sx.drawImage(src, bx, by, T, T, ax, ay, T, T);
+  }
+
+  function draw(grid, flight) {
+    vx.globalAlpha = 1;
+    vx.drawImage(state, 0, 0);
+    if (flight) {
+      var p = flight.p, f = flight.f, e = f * f * (3 - 2 * f);
+      var ax = px(p[0]), ay = py(p[0]), bx = px(p[1]), by = py(p[1]);
+      vx.fillStyle = ground; vx.fillRect(ax, ay, T, T); vx.fillRect(bx, by, T, T);
+      vx.drawImage(src, ax, ay, T, T, ax + (bx - ax) * e, ay + (by - ay) * e, T, T);
+      vx.drawImage(src, bx, by, T, T, bx + (ax - bx) * e, by + (ay - by) * e, T, T);
+    }
+    if (grid > 0) {
+      vx.globalAlpha = grid; vx.strokeStyle = ground; vx.lineWidth = Math.max(1, T * 0.08);
+      vx.beginPath();
+      for (var c = 0; c <= cols; c++) { vx.moveTo(c * T, 0); vx.lineTo(c * T, view.height); }
+      for (var r = 0; r <= rows; r++) { vx.moveTo(0, r * T); vx.lineTo(view.width, r * T); }
+      vx.stroke(); vx.globalAlpha = 1;
+    }
+  }
+
+  function frame(now) {
+    var D = Number($('dur').value) * 1000, gi = Math.min(1000, D * 0.1);
+    var n = pairs.length, dt = (D - 2 * gi) / n, t = now - start;
+    if (t >= D) {
+      while (done < n) commit(pairs[done++]);
+      draw(0, null); running = false; finished = true;
+      $('bar').style.width = '100%'; $('count').textContent = n + ' of ' + n + ' swaps';
+      $('play').textContent = 'Shuffle again';
+      return;
+    }
+    var grid = t < gi ? t / gi : (t > D - gi ? (D - t) / gi : 1);
+    var st = t - gi, target = Math.max(0, Math.min(n, Math.floor(st / dt)));
+    while (done < target) commit(pairs[done++]);
+    var flight = null;
+    if (dt >= 40 && done < n && st >= 0) flight = { p: pairs[done], f: Math.min(1, (st - done * dt) / dt) };
+    draw(grid, flight);
+    $('bar').style.width = (t / D * 100).toFixed(1) + '%';
+    $('count').textContent = done + ' of ' + n + ' swaps';
+    raf = requestAnimationFrame(frame);
+  }
+
+  function play() {
+    if (running) return;
+    if (finished || done > 0) rebuild();
+    running = true; $('play').textContent = 'Running';
+    start = performance.now(); raf = requestAnimationFrame(frame);
+  }
+
+  // The photo is read as a data: address, not a blob: one, because the site's
+  // Content-Security-Policy only lets images come from this site or from data: addresses.
+  function load(file) {
+    if (!file || file.type.indexOf('image/') !== 0) { $('what').textContent = 'That file is not an image. Choose a JPEG or PNG photo.'; return; }
+    var cannot = function () { $('what').textContent = 'This browser could not open that image. Try a JPEG or PNG.'; };
+    var reader = new FileReader(), img = new Image();
+    img.onload = function () {
+      var s = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+      full.width = Math.max(128, Math.round(img.naturalWidth * s));
+      full.height = Math.max(128, Math.round(img.naturalHeight * s));
+      full.getContext('2d').drawImage(img, 0, 0, full.width, full.height);
+      label = file.name; rebuild();
+    };
+    img.onerror = cannot;
+    reader.onerror = cannot;
+    reader.onload = function () { img.src = reader.result; };
+    reader.readAsDataURL(file);
+  }
+
+  $('file').addEventListener('change', function (e) { load(e.target.files[0]); });
+  var stage = $('stage');
+  stage.addEventListener('dragover', function (e) { e.preventDefault(); stage.classList.add('drop'); });
+  stage.addEventListener('dragleave', function () { stage.classList.remove('drop'); });
+  stage.addEventListener('drop', function (e) { e.preventDefault(); stage.classList.remove('drop'); load(e.dataTransfer.files[0]); });
+  document.querySelectorAll('input[name="tile"]').forEach(function (r) {
+    r.addEventListener('change', function () { T = Number(r.value); rebuild(); });
+  });
+  $('dur').addEventListener('input', function () { $('durVal').textContent = $('dur').value + ' s'; });
+  $('play').addEventListener('click', play);
+  $('reset').addEventListener('click', rebuild);
+
+  var checked = document.querySelector('input[name="tile"]:checked');
+  if (checked) T = Number(checked.value);
+  $('durVal').textContent = $('dur').value + ' s';
+  sample(); rebuild();
+})();
+</script>
+</body>
+</html>
