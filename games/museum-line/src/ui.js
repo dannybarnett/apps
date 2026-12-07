@@ -110,6 +110,27 @@
     return null;
   }
 
+  /* True while the player is driving the page from the keyboard. Used to decide when it is
+     helpful to move focus for them, without stealing it from people using a mouse or finger. */
+  var usingKeys = false;
+
+  /* A link out to the real object: the museum's own page where one has been checked,
+     otherwise a web search for it. The game never copies or embeds the museum's picture. */
+  var urlOf = null;
+  function realThingLink(museumCode, name) {
+    if (!urlOf) {
+      urlOf = {};
+      DATA.museums.forEach(function (m) { m.treasures.forEach(function (t) { if (t.url) urlOf[m.code + '|' + t.name] = t.url; }); });
+    }
+    var m = museumByCode[museumCode];
+    var url = urlOf[museumCode + '|' + name];
+    var text = url ? 'See the real thing' : 'Look it up';
+    if (!url) url = 'https://www.google.com/search?q=' + encodeURIComponent('"' + name + '" ' + (m ? m.name : ''));
+    return h('a', { class: 'real-link', href: url, target: '_blank', rel: 'noopener noreferrer',
+      'aria-label': text + ': ' + name + (m ? ', ' + m.name : '') + ' (opens in a new tab)' },
+      h('span', { text: text }), h('span', { class: 'real-link-arrow', 'aria-hidden': 'true', text: ' \u2197' }));
+  }
+
   function current() { return state.players[state.current]; }
   function myTurn() { return !online || (!!state && state.phase !== 'over' && current().id === online.pid); }
   function isMe(p) { return !!online && p.id === online.pid; }
@@ -673,9 +694,14 @@
         onclick: function () { onPick(i); }
       }, h('span', { text: label.title }), label.sub ? h('small', { text: label.sub }) : null)));
     });
-    el.destWrap.open = false;
+    el.destWrap.open = usingKeys;
     el.destWrap.hidden = false;
     board('showDestinations', state.destinations, onPick);
+    // Rolling removes the button that had focus. From the keyboard, carry on at the list of stops.
+    if (usingKeys) {
+      var first = el.destList.querySelector('button');
+      if (first) { try { first.focus(); } catch (e) { /* ignore */ } }
+    }
   }
 
   function hideDestList() {
@@ -906,6 +932,7 @@
         h('div', { class: 'tcard-body' },
           h('h3', { class: 'tcard-name', text: t.name }),
           h('p', { class: 'tcard-note', text: t.note || '' }),
+          museum ? h('p', { class: 'tcard-link' }, realThingLink(museum.code, t.name)) : null,
           window.TreasureArt.credit(museum ? museum.code : where, t.name)
             ? h('p', { class: 'tcard-credit', text: window.TreasureArt.credit(museum ? museum.code : where, t.name) }) : null));
     })));
@@ -952,7 +979,7 @@
       var gone = remaining.indexOf(t.name) < 0;
       return h('li', { class: gone ? 'is-gone' : null },
         window.TreasureArt.thumb(m.code, t.name, 'tart-sm'),
-        h('span', { class: 'tname', text: t.name }),
+        h('span', { class: 'tname' }, h('span', { class: 'tname-text', text: t.name }), realThingLink(m.code, t.name)),
         gone ? h('span', { class: 'credit' },
           owner ? bullet(owner, 'bullet-sm') : null,
           owner ? 'Collected by ' + owner.name : 'Collected') : null);
@@ -1005,7 +1032,7 @@
           return h('div', { class: 'coll-museum' },
             h('h4', { text: g.name }),
             h('ul', { class: 'coll-items' }, g.items.map(function (t) {
-              return h('li', { class: 'coll-item', style: { '--c': player.color } }, window.TreasureArt.thumb(t.museum, t.name, 'tart-sm'), h('div', null, h('b', { text: t.name }), h('span', { text: t.note || '' })));
+              return h('li', { class: 'coll-item', style: { '--c': player.color } }, window.TreasureArt.thumb(t.museum, t.name, 'tart-sm'), h('div', null, h('b', { text: t.name }), h('span', { text: t.note || '' }), realThingLink(t.museum, t.name)));
             })));
         }));
   }
@@ -1592,6 +1619,8 @@
     document.addEventListener('visibilitychange', function () { if (!document.hidden && online) { lastActive = Date.now(); schedule(true); } });
     document.addEventListener('pointerdown', nudge, true);
     document.addEventListener('keydown', nudge, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ' || e.key.indexOf('Arrow') === 0) usingKeys = true; }, true);
+    document.addEventListener('pointerdown', function () { usingKeys = false; }, true);
 
     showSetup();
     resumeOnline();

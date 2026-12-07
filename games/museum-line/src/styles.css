@@ -901,3 +901,12 @@ button:disabled { cursor: default; }
 .invite-line { margin: 0; padding: 12px 14px; border-radius: 10px; background: #FCCC0A; color: #141414; font-weight: 700; }
 .setup-foot { margin: 22px 0 8px; text-align: center; font-size: 15px; color: var(--muted); }
 .setup-foot a { color: var(--ink); font-weight: 700; text-underline-offset: 3px; }
+
+/* ------------------------------------------------------- see the real thing */
+.real-link { display: inline-block; font-size: 14px; font-weight: 700; color: #0039A6; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.real-link:hover { text-decoration-thickness: 2px; }
+.tcard-link { margin-top: 8px; }
+.coll-item .real-link { display: block; margin-top: 2px; width: fit-content; }
+.tlist .tname { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.tlist .is-gone .tname { text-decoration: none; }
+.tlist .is-gone .tname-text { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--muted); font-weight: 400; }

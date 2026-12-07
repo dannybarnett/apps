@@ -472,6 +472,7 @@
         el('rect', { 'class': 'mv-hit', x: n.x - 23, y: n.y - 20, width: 46, height: 36 }, g);
         el('rect', { 'class': 'mv-badge', x: n.x - 17, y: n.y - 9, width: 34, height: 18, rx: 5 }, g);
         el('text', { 'class': 'mv-code', x: n.x, y: n.y + 3.5 }, g).textContent = code;
+        g.appendChild(document.createTextNode(' '));   // keeps the code and the count apart when read as text
         var cg = el('g', { 'class': 'mv-count-g' }, g);
         var bx = n.x + n.badgeSide * 16, by = n.y - 10;
         el('circle', { 'class': 'mv-count-bg', cx: bx, cy: by, r: 7.5 }, cg);
@@ -498,7 +499,8 @@
     var lab = s.labelEls[me.node.id];
     if (lab) lab.classList.toggle('mv-empty', empty);
     var left = empty ? 'no treasures left' : c === 1 ? '1 treasure left' : c + ' treasures left';
-    me.g.setAttribute('aria-label', me.node.museum.name + ' at ' + me.node.name + ': ' + left + '. Show museum details');
+    // The name starts with what is printed on the badge, so voice control users can say what they see.
+    me.g.setAttribute('aria-label', code + (empty ? '' : ' ' + c) + ', ' + me.node.museum.name + ' at ' + me.node.name + ': ' + left + '. Show museum details');
   }
 
   /* ---------- controls, pan and zoom ---------- */
