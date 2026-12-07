@@ -38,11 +38,19 @@ an original icon.
 
 ## Deconstruct and Reconstruct
 
-A single page that runs entirely in the browser; photos are never uploaded. After the shuffle, the original
-photograph can be laid back over the squares in one of ten blending modes (canvas
-`globalCompositeOperation`), each previewed and described in plain words on the page. It works within the
-site's Content-Security-Policy as it stands: system fonts only, and photos are read as `data:`
-addresses (a `blob:` address would be blocked by `img-src`).
+A single page that runs entirely in the browser; photos are never uploaded. It is organised as
+three steps:
+
+1. Deconstruction: the photograph is cut into squares and each square swaps with a random partner.
+2. Reconstruction: the original is blended with the shuffled squares (canvas
+   `globalCompositeOperation`). Ten blends, each previewed and described in plain words; an
+   asterisk marks the ones whose result depends on which picture lies on top.
+3. Final artwork: the whole process plays as one film (original, squares, swaps, blend). It can be
+   saved as a video, recorded from the canvas with `MediaRecorder` (MP4 where the browser supports
+   it, otherwise WebM), or as a PNG of the final frame.
+
+It works within the site's Content-Security-Policy as it stands: system fonts only, and photos are
+read as `data:` addresses (a `blob:` address would be blocked by `img-src`).
 
 It is listed on the landing page as under construction and sits behind HTTP Basic sign-in (`middleware.js`) until
 photo uploads and storage are decided. The user name and password are the Vercel environment

@@ -6,14 +6,14 @@
 <title>Deconstruct and Reconstruct</title>
 <link rel="icon" href="data:,">
 <meta name="robots" content="noindex">
-<meta name="description" content="Load a photograph, cut it into squares, and watch each square trade places with a random partner, one swap at a time.">
+<meta name="description" content="Break a photograph into shuffled squares, blend the original back in, and save the process as a short film.">
 <link rel="canonical" href="https://apps.dannybarnett.com/deconstruct-reconstruct/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Deconstruct and Reconstruct">
 <meta property="og:description" content="Cut a photograph into squares and watch them trade places at random, one swap at a time.">
 <meta property="og:url" content="https://apps.dannybarnett.com/deconstruct-reconstruct/">
 <style>
-/* Layout: a studio wall. The picture hangs large on the left; a narrow control rail sits beside it and stacks underneath on a phone. */
+/* Layout: a studio wall. Three numbered steps run across the top. The picture hangs large on the left; a narrow control rail beside it changes with the step and stacks underneath on a phone. */
 /* Fonts are system fonts on purpose: the site's Content-Security-Policy allows no outside hosts. */
 :root {
   --bg: #eef0f2;
@@ -35,6 +35,7 @@
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   background: var(--bg); color: var(--fg);
@@ -50,7 +51,23 @@ header { display: flex; flex-direction: column; gap: 4px; }
 .home:hover, .home:focus-visible { color: var(--fg); text-decoration: underline; }
 h1 { font-family: var(--display); font-weight: 600; font-size: 1.7rem; line-height: 1.15; margin: 0; text-wrap: balance; }
 header p { margin: 0; color: var(--muted); max-width: 62ch; }
-.studio { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; align-items: start; }
+
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.step {
+  width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
+  padding: 10px 12px; border-bottom-width: 3px; background: transparent; overflow-wrap: anywhere;
+}
+.step .n {
+  flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line);
+  display: grid; place-items: center; font-size: 0.8rem; font-variant-numeric: tabular-nums;
+}
+.step[aria-current="step"] { background: var(--panel); border-bottom-color: var(--accent); }
+.step[aria-current="step"] .n { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+@media (max-width: 560px) {
+  .step { flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px; font-size: 0.72rem; }
+}
+
+.studio { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
 @media (max-width: 760px) { .studio { grid-template-columns: minmax(0, 1fr); } }
 .stage {
   min-width: 0; background: var(--ground); border-radius: 6px; padding: 12px;
@@ -66,19 +83,21 @@ canvas { display: block; max-width: 100%; height: auto; max-height: 72vh; }
 .bar { align-self: stretch; height: 3px; background: #2a3038; border-radius: 2px; overflow: hidden; }
 .bar i { display: block; height: 100%; width: 0; background: #58b8d6; }
 .rail { display: flex; flex-direction: column; gap: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; }
+.rail h2, .blend h2 { font-family: var(--display); font-weight: 600; font-size: 1.15rem; margin: 0; }
 .field { display: flex; flex-direction: column; gap: 8px; }
 .label { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.seg.two { grid-template-columns: repeat(2, 1fr); }
 .seg label { position: relative; }
 .seg input { position: absolute; opacity: 0; inset: 0; }
 .seg span {
-  display: block; text-align: center; padding: 8px 0; border: 1px solid var(--line); border-radius: 4px;
+  display: block; text-align: center; padding: 8px 4px; border: 1px solid var(--line); border-radius: 4px;
   cursor: pointer; font-variant-numeric: tabular-nums; font-weight: 500;
 }
 .seg input:checked + span { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-.seg input:focus-visible + span, button:focus-visible, .file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg input:focus-visible + span, button:focus-visible, .file:focus-within, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 input[type="range"] { width: 100%; accent-color: var(--accent); }
-.row { display: flex; justify-content: space-between; align-items: baseline; }
+.row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .val { font-variant-numeric: tabular-nums; font-weight: 500; }
 button, .file {
   font: inherit; font-weight: 600; border-radius: 4px; padding: 10px 14px; cursor: pointer;
@@ -89,12 +108,11 @@ button:disabled { opacity: 0.5; cursor: default; }
 .file { position: relative; display: block; }
 .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 .actions { display: flex; flex-direction: column; gap: 8px; }
-.note { font-size: 0.8rem; color: var(--muted); margin: 0; }
+.note { font-size: 0.85rem; color: var(--muted); margin: 0; }
+#dl { font-size: 0.85rem; color: var(--accent); }
 .blend { display: flex; flex-direction: column; gap: 10px; }
-.blend h2 { font-family: var(--display); font-weight: 600; font-size: 1.15rem; margin: 0; }
-.modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; align-items: start; }
 .blend .note { max-width: 70ch; font-size: 0.9rem; }
-.seg.two { grid-template-columns: repeat(2, 1fr); max-width: 420px; }
+.modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; align-items: start; }
 .mode { display: flex; flex-direction: column; gap: 6px; padding: 6px; font-weight: 400; font-size: 0.8rem; line-height: 1.4; text-align: left; background: var(--panel); }
 .mode b { font-weight: 600; font-size: 0.9rem; }
 .mode span { color: var(--muted); }
@@ -107,8 +125,14 @@ button:disabled { opacity: 0.5; cursor: default; }
   <header>
     <a class="home" href="/">Apps</a>
     <h1>Deconstruct and Reconstruct</h1>
-    <p>Load a photograph. It is cut into squares, and each square trades places with one other square chosen at random, one swap at a time.</p>
+    <p>Break a photograph into shuffled squares, bring the original back through a blend, and save the whole process as a short film.</p>
   </header>
+
+  <ol class="steps" aria-label="Steps">
+    <li><button class="step" id="step1" data-go="1"><span class="n">1</span>Deconstruction</button></li>
+    <li><button class="step" id="step2" data-go="2"><span class="n">2</span>Reconstruction</button></li>
+    <li><button class="step" id="step3" data-go="3"><span class="n">3</span>Final artwork</button></li>
+  </ol>
 
   <div class="studio">
     <div class="stage" id="stage">
@@ -117,13 +141,14 @@ button:disabled { opacity: 0.5; cursor: default; }
       <div class="status"><span id="what">Sample picture</span><span id="count"></span></div>
     </div>
 
-    <div class="rail">
+    <div class="rail" data-step="1">
+      <h2>Deconstruction</h2>
+      <p class="note">The photograph is cut into squares, and each square trades places with one other square chosen at random, one swap at a time.</p>
       <div class="field">
         <span class="label">Photograph</span>
         <label class="file">Choose a photo<input type="file" id="file" accept="image/*"></label>
         <p class="note">Or drop an image onto the picture. Your photo stays in this browser.</p>
       </div>
-
       <div class="field">
         <span class="label">Square size (pixels)</span>
         <div class="seg" role="radiogroup" aria-label="Square size">
@@ -133,31 +158,56 @@ button:disabled { opacity: 0.5; cursor: default; }
           <label><input type="radio" name="tile" id="t64" value="64"><span>64</span></label>
         </div>
       </div>
-
       <div class="field">
-        <div class="row"><span class="label">Running time</span><span class="val" id="durVal">12 s</span></div>
-        <input type="range" id="dur" min="5" max="20" step="1" value="12" aria-label="Running time in seconds">
+        <div class="row"><span class="label">Shuffle time</span><span class="val" id="durVal">12 s</span></div>
+        <input type="range" id="dur" min="5" max="20" step="1" value="12" aria-label="Shuffle time in seconds">
       </div>
-
-      <div class="field">
-        <div class="row"><span class="label">Overlay strength</span><span class="val" id="mixVal">100%</span></div>
-        <input type="range" id="mix" min="10" max="100" step="5" value="100" aria-label="Strength of the original image overlay">
-      </div>
-
       <div class="actions">
         <button class="primary" id="play">Start</button>
         <button id="reset">Show original</button>
+        <button id="next1" data-go="2">Next: Reconstruction</button>
       </div>
+    </div>
+
+    <div class="rail" data-step="2" hidden>
+      <h2>Reconstruction</h2>
+      <p class="note">Bring the original photograph back by blending it with the shuffled squares. Choose a blend below the picture.</p>
+      <div class="field">
+        <span class="label">Which picture lies on top</span>
+        <div class="seg two" role="radiogroup" aria-label="Which picture lies on top">
+          <label><input type="radio" name="top" id="topOriginal" value="original" checked><span>Original</span></label>
+          <label><input type="radio" name="top" id="topSquares" value="squares"><span>Squares</span></label>
+        </div>
+      </div>
+      <div class="field">
+        <div class="row"><span class="label">Overlay strength</span><span class="val" id="mixVal">100%</span></div>
+        <input type="range" id="mix" min="10" max="100" step="5" value="100" aria-label="Strength of the top picture">
+        <p class="note">How strongly the top picture shows. Lower values let more of the bottom picture through.</p>
+      </div>
+      <div class="actions">
+        <button class="primary" id="next2" data-go="3">Next: Final artwork</button>
+        <button id="back2" data-go="1">Back: Deconstruction</button>
+      </div>
+    </div>
+
+    <div class="rail" data-step="3" hidden>
+      <h2>Final artwork</h2>
+      <p class="note">The whole process as one short film: the photograph breaks into squares, the squares trade places, then the original returns through your chosen blend.</p>
+      <div class="row"><span class="label">Film length</span><span class="val" id="filmLen"></span></div>
+      <div class="actions">
+        <button class="primary" id="playFilm">Play the film</button>
+        <button id="saveVideo">Save as video</button>
+        <button id="saveImage">Save final image</button>
+        <button id="back3" data-go="2">Back: Reconstruction</button>
+      </div>
+      <p class="note" id="msg" role="status">Saving a video plays the film once while it records.</p>
+      <a id="dl" hidden></a>
     </div>
   </div>
 
-  <section class="blend">
-    <h2>Blend the original back in</h2>
-    <p class="note">A blending mode is a rule for combining two pictures stacked one on top of the other. One picture is the shuffled squares and the other is the original photograph. You choose which lies on top: for some rules the order makes no difference, for others it changes the result. Each preview shows what one rule produces. Pick one and the blend fades in at the end of the run.</p>
-    <div class="seg two" role="radiogroup" aria-label="Which picture lies on top">
-      <label><input type="radio" name="top" id="topOriginal" value="original" checked><span>Original on top</span></label>
-      <label><input type="radio" name="top" id="topSquares" value="squares"><span>Squares on top</span></label>
-    </div>
+  <section class="blend" id="blend" hidden>
+    <h2>Choose a blend</h2>
+    <p class="note">A blending mode is a rule for combining two pictures stacked one on top of the other. One picture is the shuffled squares and the other is the original photograph. Blends marked with an asterisk (*) give a different result depending on which picture lies on top; the others look the same either way.</p>
     <div class="modes" id="modes"></div>
   </section>
 </div>
@@ -165,19 +215,27 @@ button:disabled { opacity: 0.5; cursor: default; }
 <script>
 (function () {
   var MAX = 1024;
-  var view = document.getElementById('view'), vx = view.getContext('2d');
-  var full = document.createElement('canvas');   // scaled source photo
-  var src = document.createElement('canvas');    // cropped to whole squares
-  var state = document.createElement('canvas');  // current arrangement
+  var $ = function (id) { return document.getElementById(id); };
+  var mk = function () { return document.createElement('canvas'); };
+  var view = $('view'), vx = view.getContext('2d');
+  var full = mk();    // scaled source photo
+  var src = mk();     // cropped to whole squares: the original
+  var state = mk();   // arrangement part way through a run
+  var fin = mk();     // finished shuffle
+  var comp = mk();    // finished shuffle and original blended: the final artwork
   var sx = state.getContext('2d');
-  var fin = document.createElement('canvas');    // finished arrangement, for previews
-  var mode = 'none';
-  var onTop = 'original';                        // which picture lies on top in the blend
-  var comp = document.createElement('canvas');   // scratch canvas for the squares-on-top blend
+  var T = 32, cols = 0, rows = 0, pairs = [], done = 0;
+  var step = 1, shuffled = false, running = false, raf = 0, start = 0, plan = null;
+  var mode = 'overlay', onTop = 'original';
+  var label = 'Sample picture';
+  var rec = null, lastUrl = null;
+  var ground = getComputedStyle(document.documentElement).getPropertyValue('--ground').trim() || '#101317';
+
+  // [canvas blend name, label, description, description when the squares lie on top (only for blends where order matters)]
   var MODES = [
     ['none', 'No overlay', 'The shuffled squares on their own, with nothing laid over them.'],
-    ['multiply', 'Multiply', 'Like two slides stacked on a lightbox. The result is always darker, and white areas of the original disappear.'],
-    ['screen', 'Screen', 'Like two projectors aimed at the same wall. The result is always lighter, and black areas of the original disappear.'],
+    ['multiply', 'Multiply', 'Like two slides stacked on a lightbox. The result is always darker, and white areas of either picture disappear.'],
+    ['screen', 'Screen', 'Like two projectors aimed at the same wall. The result is always lighter, and black areas of either picture disappear.'],
     ['overlay', 'Overlay', 'Adds contrast. Dark squares get darker and light squares get lighter, tinted by the original.', 'Adds contrast. Dark parts of the original get darker and light parts get lighter, tinted by the squares.'],
     ['soft-light', 'Soft light', 'Like a soft coloured lamp shining on the squares. The original shows through gently.', 'Like a soft coloured lamp shining on the original. The squares show through gently.'],
     ['hard-light', 'Hard light', 'Like a harsh spotlight. The original comes through strongly, with vivid colour and deep shadows.', 'Like a harsh spotlight. The squares come through strongly, with vivid colour and deep shadows.'],
@@ -187,23 +245,29 @@ button:disabled { opacity: 0.5; cursor: default; }
     ['lighten', 'Lighten', 'Compares the two pictures point by point and keeps whichever is lighter.'],
     ['darken', 'Darken', 'Compares the two pictures point by point and keeps whichever is darker.']
   ];
-  function mix() { return Number(document.getElementById('mix').value) / 100; }
+  function modeName() { for (var i = 0; i < MODES.length; i++) if (MODES[i][0] === mode) return MODES[i][1]; return ''; }
+  function mix() { return Number($('mix').value) / 100; }
+
+  // Draw the blend of the two pictures into a context, scaled to w by h.
+  function blendInto(x, m, w, h) {
+    x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+    if (m === 'none') { x.drawImage(fin, 0, 0, w, h); return; }
+    var under = onTop === 'squares' ? src : fin, over = onTop === 'squares' ? fin : src;
+    x.drawImage(under, 0, 0, w, h);
+    x.globalAlpha = mix(); x.globalCompositeOperation = m; x.drawImage(over, 0, 0, w, h);
+    x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+  }
+  function buildComp() {
+    comp.width = fin.width; comp.height = fin.height;
+    blendInto(comp.getContext('2d'), mode, comp.width, comp.height);
+  }
   function thumbs() {
     document.querySelectorAll('.mode canvas').forEach(function (c) {
-      var m = c.parentNode.getAttribute('data-mode'), w = 220, h = Math.max(1, Math.round(w * fin.height / fin.width));
+      var w = 220, h = Math.max(1, Math.round(w * fin.height / fin.width));
       c.width = w; c.height = h;
-      var x = c.getContext('2d');
-      if (m === 'none') { x.drawImage(fin, 0, 0, w, h); return; }
-      var under = onTop === 'squares' ? src : fin, over = onTop === 'squares' ? fin : src;
-      x.drawImage(under, 0, 0, w, h);
-      x.globalAlpha = mix(); x.globalCompositeOperation = m; x.drawImage(over, 0, 0, w, h);
+      blendInto(c.getContext('2d'), c.parentNode.getAttribute('data-mode'), w, h);
     });
   }
-  var T = 32, cols = 0, rows = 0, pairs = [], done = 0;
-  var running = false, finished = false, start = 0, raf = 0;
-  var label = 'Sample picture';
-  var $ = function (id) { return document.getElementById(id); };
-  var ground = getComputedStyle(document.documentElement).getPropertyValue('--ground').trim() || '#101317';
 
   function sample() {
     full.width = 960; full.height = 640;
@@ -220,66 +284,90 @@ button:disabled { opacity: 0.5; cursor: default; }
     });
   }
 
+  function px(i) { return (i % cols) * T; }
+  function py(i) { return Math.floor(i / cols) * T; }
+  function swapOnto(x, p) {
+    var ax = px(p[0]), ay = py(p[0]), bx = px(p[1]), by = py(p[1]);
+    x.drawImage(src, ax, ay, T, T, bx, by, T, T);
+    x.drawImage(src, bx, by, T, T, ax, ay, T, T);
+  }
+
+  // New photo or new square size: cut the picture and decide every swap in advance.
   function rebuild() {
-    cancelAnimationFrame(raf); running = false; finished = false; done = 0;
+    cancelRun(); cancelRec();
+    shuffled = false; done = 0;
     cols = Math.floor(full.width / T); rows = Math.floor(full.height / T);
     var w = cols * T, h = rows * T;
-    src.width = state.width = view.width = w; src.height = state.height = view.height = h;
+    src.width = state.width = fin.width = view.width = w; src.height = state.height = fin.height = view.height = h;
     src.getContext('2d').drawImage(full, Math.floor((full.width - w) / 2), Math.floor((full.height - h) / 2), w, h, 0, 0, w, h);
-    sx.drawImage(src, 0, 0);
     var n = cols * rows, idx = new Uint32Array(n), i, j, t;
     for (i = 0; i < n; i++) idx[i] = i;
     for (i = n - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
     pairs = [];
     for (i = 0; i + 1 < n; i += 2) pairs.push([idx[i], idx[i + 1]]);
-    fin.width = w; fin.height = h;
     var fx = fin.getContext('2d');
     fx.drawImage(src, 0, 0);
-    pairs.forEach(function (p) {
-      var ax = (p[0] % cols) * T, ay = Math.floor(p[0] / cols) * T, bx = (p[1] % cols) * T, by = Math.floor(p[1] / cols) * T;
-      fx.drawImage(src, ax, ay, T, T, bx, by, T, T);
-      fx.drawImage(src, bx, by, T, T, ax, ay, T, T);
-    });
-    thumbs();
-    draw(0, null);
-    $('play').textContent = 'Start'; $('bar').style.width = '0';
+    pairs.forEach(function (p) { swapOnto(fx, p); });
+    buildComp(); thumbs(); rest();
+  }
+
+  // Timeline of a run, in milliseconds. A film adds a hold on the original, the blend and a hold on the result.
+  function timeline(film) {
+    var S = Number($('dur').value) * 1000;
+    var hold0 = film ? 700 : 0, gi = 800, go = 600, bl = film && mode !== 'none' ? 1200 : 0, hold1 = film ? 1500 : 0;
+    var a = hold0, b = a + gi, c = b + S, d = c + go, e = d + bl;
+    return { S: S, a: a, b: b, c: c, d: d, bl: bl, total: e + hold1, film: film };
+  }
+
+  // The picture as it sits when nothing is moving, for the current step.
+  function rest() {
+    vx.globalAlpha = 1; vx.globalCompositeOperation = 'source-over';
+    vx.drawImage(step === 1 ? (shuffled ? fin : src) : comp, 0, 0);
+    var n = pairs.length;
+    $('bar').style.width = step === 1 && !shuffled ? '0' : '100%';
     $('what').textContent = label + ', ' + cols + ' by ' + rows + ' squares';
-    $('count').textContent = pairs.length + ' swaps ready';
+    $('count').textContent = step === 1 ? (shuffled ? n + ' of ' + n + ' swaps' : n + ' swaps ready')
+      : modeName() + (mode === 'none' ? '' : ', ' + (onTop === 'squares' ? 'squares' : 'original') + ' on top, ' + $('mix').value + '%');
+    $('play').textContent = shuffled ? 'Shuffle again' : 'Start';
+    $('next1').className = shuffled ? 'primary' : ''; $('play').className = shuffled ? '' : 'primary';
+    $('filmLen').textContent = 'about ' + Math.round(timeline(true).total / 1000) + ' s';
   }
 
-  function px(i) { return (i % cols) * T; }
-  function py(i) { return Math.floor(i / cols) * T; }
-
-  function commit(p) {
-    var ax = px(p[0]), ay = py(p[0]), bx = px(p[1]), by = py(p[1]);
-    sx.drawImage(src, ax, ay, T, T, bx, by, T, T);
-    sx.drawImage(src, bx, by, T, T, ax, ay, T, T);
+  function cancelRun() { cancelAnimationFrame(raf); running = false; }
+  function cancelRec() {
+    if (rec && rec.state === 'recording') { rec.onstop = null; rec.stop(); $('msg').textContent = 'Recording stopped before the film finished. Nothing was saved.'; }
+    rec = null;
   }
 
-  function draw(grid, flight, blend) {
+  function run(film, after) {
+    cancelRun();
+    sx.drawImage(src, 0, 0); done = 0;
+    plan = timeline(film); plan.after = after;
+    running = true; start = performance.now(); raf = requestAnimationFrame(frame);
+  }
+
+  function frame(now) {
+    var P = plan, t = now - start, n = pairs.length, dt = P.S / n;
+    if (t >= P.total) {
+      running = false;
+      if (!P.film) shuffled = true;
+      rest();
+      if (P.after) P.after();
+      return;
+    }
+    var st = t - P.b, target = Math.max(0, Math.min(n, Math.floor(st / dt)));
+    while (done < target) swapOnto(sx, pairs[done++]);
     vx.globalAlpha = 1;
     vx.drawImage(state, 0, 0);
-    if (flight) {
-      var p = flight.p, f = flight.f, e = f * f * (3 - 2 * f);
+    if (dt >= 40 && done < n && st >= 0) {
+      var p = pairs[done], f = Math.min(1, (st - done * dt) / dt), e = f * f * (3 - 2 * f);
       var ax = px(p[0]), ay = py(p[0]), bx = px(p[1]), by = py(p[1]);
       vx.fillStyle = ground; vx.fillRect(ax, ay, T, T); vx.fillRect(bx, by, T, T);
       vx.drawImage(src, ax, ay, T, T, ax + (bx - ax) * e, ay + (by - ay) * e, T, T);
       vx.drawImage(src, bx, by, T, T, bx + (ax - bx) * e, by + (ay - by) * e, T, T);
     }
-    if (blend > 0 && mode !== 'none') {
-      if (onTop === 'squares') {
-        comp.width = view.width; comp.height = view.height;
-        var cx = comp.getContext('2d');
-        cx.drawImage(src, 0, 0);
-        cx.globalAlpha = mix(); cx.globalCompositeOperation = mode;
-        cx.drawImage(view, 0, 0);
-        vx.globalAlpha = blend; vx.drawImage(comp, 0, 0); vx.globalAlpha = 1;
-      } else {
-        vx.globalAlpha = blend * mix(); vx.globalCompositeOperation = mode;
-        vx.drawImage(src, 0, 0);
-        vx.globalAlpha = 1; vx.globalCompositeOperation = 'source-over';
-      }
-    }
+    if (P.bl && t > P.d) { vx.globalAlpha = Math.min(1, (t - P.d) / P.bl); vx.drawImage(comp, 0, 0); vx.globalAlpha = 1; }
+    var grid = t < P.a ? 0 : t < P.b ? (t - P.a) / (P.b - P.a) : t < P.c ? 1 : t < P.d ? 1 - (t - P.c) / (P.d - P.c) : 0;
     if (grid > 0) {
       vx.globalAlpha = grid; vx.strokeStyle = ground; vx.lineWidth = Math.max(1, T * 0.08);
       vx.beginPath();
@@ -287,34 +375,50 @@ button:disabled { opacity: 0.5; cursor: default; }
       for (var r = 0; r <= rows; r++) { vx.moveTo(0, r * T); vx.lineTo(view.width, r * T); }
       vx.stroke(); vx.globalAlpha = 1;
     }
-  }
-
-  function frame(now) {
-    var D = Number($('dur').value) * 1000, gi = Math.min(1000, D * 0.1);
-    var n = pairs.length, dt = (D - 2 * gi) / n, t = now - start;
-    if (t >= D) {
-      while (done < n) commit(pairs[done++]);
-      draw(0, null, 1); running = false; finished = true;
-      $('bar').style.width = '100%'; $('count').textContent = n + ' of ' + n + ' swaps';
-      $('play').textContent = 'Shuffle again';
-      return;
-    }
-    var grid = t < gi ? t / gi : (t > D - gi ? (D - t) / gi : 1);
-    var st = t - gi, target = Math.max(0, Math.min(n, Math.floor(st / dt)));
-    while (done < target) commit(pairs[done++]);
-    var flight = null;
-    if (dt >= 40 && done < n && st >= 0) flight = { p: pairs[done], f: Math.min(1, (st - done * dt) / dt) };
-    draw(grid, flight, t > D - gi ? 1 - (D - t) / gi : 0);
-    $('bar').style.width = (t / D * 100).toFixed(1) + '%';
-    $('count').textContent = done + ' of ' + n + ' swaps';
+    $('bar').style.width = (t / P.total * 100).toFixed(1) + '%';
+    $('count').textContent = t > P.d && P.bl ? 'Blending' : done + ' of ' + n + ' swaps';
     raf = requestAnimationFrame(frame);
   }
 
-  function play() {
-    if (running) return;
-    if (finished || done > 0) rebuild();
-    running = true; $('play').textContent = 'Running';
-    start = performance.now(); raf = requestAnimationFrame(frame);
+  function go(n) {
+    cancelRun(); cancelRec();
+    step = n;
+    document.querySelectorAll('.rail').forEach(function (r) { r.hidden = Number(r.getAttribute('data-step')) !== n; });
+    $('blend').hidden = n !== 2;
+    for (var i = 1; i <= 3; i++) {
+      if (i === n) $('step' + i).setAttribute('aria-current', 'step'); else $('step' + i).removeAttribute('aria-current');
+    }
+    rest();
+  }
+
+  function save(blob, name) {
+    if (lastUrl) URL.revokeObjectURL(lastUrl);
+    lastUrl = URL.createObjectURL(blob);
+    var a = $('dl');
+    a.href = lastUrl; a.download = name; a.textContent = 'Download ' + name + ' again'; a.hidden = false;
+    a.click();
+  }
+
+  // Video is recorded straight from the picture while the film plays once. MP4 where the browser can, otherwise WebM.
+  function record() {
+    cancelRun(); cancelRec();
+    var kinds = [['video/mp4;codecs=avc1.42E01E', 'mp4'], ['video/mp4', 'mp4'], ['video/webm;codecs=vp9', 'webm'], ['video/webm', 'webm']], kind = null;
+    if (window.MediaRecorder && view.captureStream) {
+      for (var i = 0; i < kinds.length && !kind; i++) if (MediaRecorder.isTypeSupported(kinds[i][0])) kind = kinds[i];
+    }
+    if (!kind) { $('msg').textContent = 'This browser cannot record video. Save the final image, or try a current Chrome, Edge, Firefox or Safari.'; return; }
+    var chunks = [], r;
+    try { r = new MediaRecorder(view.captureStream(30), { mimeType: kind[0], videoBitsPerSecond: 8000000 }); }
+    catch (err) { $('msg').textContent = 'This browser could not start recording. Save the final image instead.'; return; }
+    r.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    r.onstop = function () {
+      rec = null;
+      save(new Blob(chunks, { type: kind[0].split(';')[0] }), 'deconstruct-reconstruct.' + kind[1]);
+      $('msg').textContent = 'Video saved as deconstruct-reconstruct.' + kind[1] + '. Check your downloads.';
+    };
+    rec = r; r.start();
+    $('msg').textContent = 'Recording. The film plays once from start to finish.';
+    run(true, function () { setTimeout(function () { if (rec === r && r.state === 'recording') r.stop(); }, 400); });
   }
 
   // The photo is read as a data: address, not a blob: one, because the site's
@@ -328,7 +432,7 @@ button:disabled { opacity: 0.5; cursor: default; }
       full.width = Math.max(128, Math.round(img.naturalWidth * s));
       full.height = Math.max(128, Math.round(img.naturalHeight * s));
       full.getContext('2d').drawImage(img, 0, 0, full.width, full.height);
-      label = file.name; rebuild();
+      label = file.name; rebuild(); go(1);
     };
     img.onerror = cannot;
     reader.onerror = cannot;
@@ -344,21 +448,40 @@ button:disabled { opacity: 0.5; cursor: default; }
   document.querySelectorAll('input[name="tile"]').forEach(function (r) {
     r.addEventListener('change', function () { T = Number(r.value); rebuild(); });
   });
-  $('dur').addEventListener('input', function () { $('durVal').textContent = $('dur').value + ' s'; });
-  $('play').addEventListener('click', play);
+  $('dur').addEventListener('input', function () { $('durVal').textContent = $('dur').value + ' s'; if (!running) rest(); });
+  $('play').addEventListener('click', function () {
+    if (running) return;
+    if (shuffled) rebuild();
+    $('play').textContent = 'Running';
+    run(false);
+  });
   $('reset').addEventListener('click', rebuild);
+  document.querySelectorAll('[data-go]').forEach(function (b) {
+    b.addEventListener('click', function () { go(Number(b.getAttribute('data-go'))); });
+  });
+  $('playFilm').addEventListener('click', function () { cancelRec(); run(true); });
+  $('saveVideo').addEventListener('click', record);
+  $('saveImage').addEventListener('click', function () {
+    cancelRun(); cancelRec(); rest();
+    view.toBlob(function (blob) {
+      if (!blob) { $('msg').textContent = 'This browser could not save the image.'; return; }
+      save(blob, 'deconstruct-reconstruct.png');
+      $('msg').textContent = 'Image saved as deconstruct-reconstruct.png. Check your downloads.';
+    }, 'image/png');
+  });
 
   MODES.forEach(function (m) {
     var b = document.createElement('button');
     b.className = 'mode'; b.id = 'mode-' + m[0]; b.setAttribute('data-mode', m[0]);
     b.setAttribute('aria-pressed', m[0] === mode ? 'true' : 'false');
-    b.appendChild(document.createElement('canvas'));
-    var nm = document.createElement('b'); nm.textContent = m[1]; b.appendChild(nm);
+    b.appendChild(mk());
+    var nm = document.createElement('b'); nm.textContent = m[1] + (m[3] ? ' *' : ''); b.appendChild(nm);
+    if (m[3]) nm.title = 'The result depends on which picture lies on top';
     var ds = document.createElement('span'); ds.textContent = m[2]; b.appendChild(ds);
     b.addEventListener('click', function () {
       mode = m[0];
       document.querySelectorAll('.mode').forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
-      if (finished) draw(0, null, 1);
+      buildComp(); rest();
     });
     $('modes').appendChild(b);
   });
@@ -370,20 +493,19 @@ button:disabled { opacity: 0.5; cursor: default; }
     });
   }
   document.querySelectorAll('input[name="top"]').forEach(function (r) {
-    r.addEventListener('change', function () { applyTop(); thumbs(); if (finished) draw(0, null, 1); });
+    r.addEventListener('change', function () { applyTop(); buildComp(); thumbs(); rest(); });
   });
-  applyTop();
   $('mix').addEventListener('input', function () {
     $('mixVal').textContent = $('mix').value + '%';
-    thumbs();
-    if (finished) draw(0, null, 1);
+    buildComp(); thumbs(); rest();
   });
-  $('mixVal').textContent = $('mix').value + '%';
 
   var checked = document.querySelector('input[name="tile"]:checked');
   if (checked) T = Number(checked.value);
   $('durVal').textContent = $('dur').value + ' s';
-  sample(); rebuild();
+  $('mixVal').textContent = $('mix').value + '%';
+  applyTop();
+  sample(); rebuild(); go(1);
 })();
 </script>
 </body>
