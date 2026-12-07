@@ -94,6 +94,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .blend h2 { font-family: var(--display); font-weight: 600; font-size: 1.15rem; margin: 0; }
 .modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; align-items: start; }
 .blend .note { max-width: 70ch; font-size: 0.9rem; }
+.seg.two { grid-template-columns: repeat(2, 1fr); max-width: 420px; }
 .mode { display: flex; flex-direction: column; gap: 6px; padding: 6px; font-weight: 400; font-size: 0.8rem; line-height: 1.4; text-align: left; background: var(--panel); }
 .mode b { font-weight: 600; font-size: 0.9rem; }
 .mode span { color: var(--muted); }
@@ -152,7 +153,11 @@ button:disabled { opacity: 0.5; cursor: default; }
 
   <section class="blend">
     <h2>Blend the original back in</h2>
-    <p class="note">A blending mode is a rule for combining two pictures stacked one on top of the other. Here the shuffled squares are underneath and the original photograph lies on top. Each preview shows what one rule produces. Pick one and the original fades in at the end of the run.</p>
+    <p class="note">A blending mode is a rule for combining two pictures stacked one on top of the other. One picture is the shuffled squares and the other is the original photograph. You choose which lies on top: for some rules the order makes no difference, for others it changes the result. Each preview shows what one rule produces. Pick one and the blend fades in at the end of the run.</p>
+    <div class="seg two" role="radiogroup" aria-label="Which picture lies on top">
+      <label><input type="radio" name="top" id="topOriginal" value="original" checked><span>Original on top</span></label>
+      <label><input type="radio" name="top" id="topSquares" value="squares"><span>Squares on top</span></label>
+    </div>
     <div class="modes" id="modes"></div>
   </section>
 </div>
@@ -167,16 +172,18 @@ button:disabled { opacity: 0.5; cursor: default; }
   var sx = state.getContext('2d');
   var fin = document.createElement('canvas');    // finished arrangement, for previews
   var mode = 'none';
+  var onTop = 'original';                        // which picture lies on top in the blend
+  var comp = document.createElement('canvas');   // scratch canvas for the squares-on-top blend
   var MODES = [
     ['none', 'No overlay', 'The shuffled squares on their own, with nothing laid over them.'],
     ['multiply', 'Multiply', 'Like two slides stacked on a lightbox. The result is always darker, and white areas of the original disappear.'],
     ['screen', 'Screen', 'Like two projectors aimed at the same wall. The result is always lighter, and black areas of the original disappear.'],
-    ['overlay', 'Overlay', 'Adds contrast. Dark squares get darker and light squares get lighter, tinted by the original.'],
-    ['soft-light', 'Soft light', 'Like a soft coloured lamp shining on the squares. The original shows through gently.'],
-    ['hard-light', 'Hard light', 'Like a harsh spotlight. The original comes through strongly, with vivid colour and deep shadows.'],
+    ['overlay', 'Overlay', 'Adds contrast. Dark squares get darker and light squares get lighter, tinted by the original.', 'Adds contrast. Dark parts of the original get darker and light parts get lighter, tinted by the squares.'],
+    ['soft-light', 'Soft light', 'Like a soft coloured lamp shining on the squares. The original shows through gently.', 'Like a soft coloured lamp shining on the original. The squares show through gently.'],
+    ['hard-light', 'Hard light', 'Like a harsh spotlight. The original comes through strongly, with vivid colour and deep shadows.', 'Like a harsh spotlight. The squares come through strongly, with vivid colour and deep shadows.'],
     ['difference', 'Difference', 'Shows where the two pictures disagree. Places that match turn black, and the rest turn into strange inverted colours.'],
-    ['luminosity', 'Luminosity', 'Takes light and dark from the original, and colour from the shuffled squares.'],
-    ['color', 'Colour', 'The reverse of Luminosity. Takes colour from the original, and light and dark from the shuffled squares.'],
+    ['luminosity', 'Luminosity', 'Takes light and dark from the original, and colour from the shuffled squares.', 'Takes light and dark from the shuffled squares, and colour from the original.'],
+    ['color', 'Colour', 'The reverse of Luminosity. Takes colour from the original, and light and dark from the shuffled squares.', 'The reverse of Luminosity. Takes colour from the shuffled squares, and light and dark from the original.'],
     ['lighten', 'Lighten', 'Compares the two pictures point by point and keeps whichever is lighter.'],
     ['darken', 'Darken', 'Compares the two pictures point by point and keeps whichever is darker.']
   ];
@@ -186,8 +193,10 @@ button:disabled { opacity: 0.5; cursor: default; }
       var m = c.parentNode.getAttribute('data-mode'), w = 220, h = Math.max(1, Math.round(w * fin.height / fin.width));
       c.width = w; c.height = h;
       var x = c.getContext('2d');
-      x.drawImage(fin, 0, 0, w, h);
-      if (m !== 'none') { x.globalAlpha = mix(); x.globalCompositeOperation = m; x.drawImage(src, 0, 0, w, h); }
+      if (m === 'none') { x.drawImage(fin, 0, 0, w, h); return; }
+      var under = onTop === 'squares' ? src : fin, over = onTop === 'squares' ? fin : src;
+      x.drawImage(under, 0, 0, w, h);
+      x.globalAlpha = mix(); x.globalCompositeOperation = m; x.drawImage(over, 0, 0, w, h);
     });
   }
   var T = 32, cols = 0, rows = 0, pairs = [], done = 0;
@@ -258,9 +267,18 @@ button:disabled { opacity: 0.5; cursor: default; }
       vx.drawImage(src, bx, by, T, T, bx + (ax - bx) * e, by + (ay - by) * e, T, T);
     }
     if (blend > 0 && mode !== 'none') {
-      vx.globalAlpha = blend * mix(); vx.globalCompositeOperation = mode;
-      vx.drawImage(src, 0, 0);
-      vx.globalAlpha = 1; vx.globalCompositeOperation = 'source-over';
+      if (onTop === 'squares') {
+        comp.width = view.width; comp.height = view.height;
+        var cx = comp.getContext('2d');
+        cx.drawImage(src, 0, 0);
+        cx.globalAlpha = mix(); cx.globalCompositeOperation = mode;
+        cx.drawImage(view, 0, 0);
+        vx.globalAlpha = blend; vx.drawImage(comp, 0, 0); vx.globalAlpha = 1;
+      } else {
+        vx.globalAlpha = blend * mix(); vx.globalCompositeOperation = mode;
+        vx.drawImage(src, 0, 0);
+        vx.globalAlpha = 1; vx.globalCompositeOperation = 'source-over';
+      }
     }
     if (grid > 0) {
       vx.globalAlpha = grid; vx.strokeStyle = ground; vx.lineWidth = Math.max(1, T * 0.08);
@@ -344,6 +362,17 @@ button:disabled { opacity: 0.5; cursor: default; }
     });
     $('modes').appendChild(b);
   });
+  function applyTop() {
+    var r = document.querySelector('input[name="top"]:checked');
+    onTop = r ? r.value : 'original';
+    MODES.forEach(function (m) {
+      document.querySelector('#mode-' + m[0] + ' span').textContent = (onTop === 'squares' && m[3]) || m[2];
+    });
+  }
+  document.querySelectorAll('input[name="top"]').forEach(function (r) {
+    r.addEventListener('change', function () { applyTop(); thumbs(); if (finished) draw(0, null, 1); });
+  });
+  applyTop();
   $('mix').addEventListener('input', function () {
     $('mixVal').textContent = $('mix').value + '%';
     thumbs();
