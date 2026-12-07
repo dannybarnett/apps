@@ -90,6 +90,15 @@ button:disabled { opacity: 0.5; cursor: default; }
 .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 .actions { display: flex; flex-direction: column; gap: 8px; }
 .note { font-size: 0.8rem; color: var(--muted); margin: 0; }
+.blend { display: flex; flex-direction: column; gap: 10px; }
+.blend h2 { font-family: var(--display); font-weight: 600; font-size: 1.15rem; margin: 0; }
+.modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; align-items: start; }
+.blend .note { max-width: 70ch; font-size: 0.9rem; }
+.mode { display: flex; flex-direction: column; gap: 6px; padding: 6px; font-weight: 400; font-size: 0.8rem; line-height: 1.4; text-align: left; background: var(--panel); }
+.mode b { font-weight: 600; font-size: 0.9rem; }
+.mode span { color: var(--muted); }
+.mode canvas { width: 100%; max-height: none; border-radius: 2px; background: var(--ground); }
+.mode[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 </style>
 </head>
 <body>
@@ -129,12 +138,23 @@ button:disabled { opacity: 0.5; cursor: default; }
         <input type="range" id="dur" min="5" max="20" step="1" value="12" aria-label="Running time in seconds">
       </div>
 
+      <div class="field">
+        <div class="row"><span class="label">Overlay strength</span><span class="val" id="mixVal">100%</span></div>
+        <input type="range" id="mix" min="10" max="100" step="5" value="100" aria-label="Strength of the original image overlay">
+      </div>
+
       <div class="actions">
         <button class="primary" id="play">Start</button>
         <button id="reset">Show original</button>
       </div>
     </div>
   </div>
+
+  <section class="blend">
+    <h2>Blend the original back in</h2>
+    <p class="note">A blending mode is a rule for combining two pictures stacked one on top of the other. Here the shuffled squares are underneath and the original photograph lies on top. Each preview shows what one rule produces. Pick one and the original fades in at the end of the run.</p>
+    <div class="modes" id="modes"></div>
+  </section>
 </div>
 
 <script>
@@ -145,6 +165,31 @@ button:disabled { opacity: 0.5; cursor: default; }
   var src = document.createElement('canvas');    // cropped to whole squares
   var state = document.createElement('canvas');  // current arrangement
   var sx = state.getContext('2d');
+  var fin = document.createElement('canvas');    // finished arrangement, for previews
+  var mode = 'none';
+  var MODES = [
+    ['none', 'No overlay', 'The shuffled squares on their own, with nothing laid over them.'],
+    ['multiply', 'Multiply', 'Like two slides stacked on a lightbox. The result is always darker, and white areas of the original disappear.'],
+    ['screen', 'Screen', 'Like two projectors aimed at the same wall. The result is always lighter, and black areas of the original disappear.'],
+    ['overlay', 'Overlay', 'Adds contrast. Dark squares get darker and light squares get lighter, tinted by the original.'],
+    ['soft-light', 'Soft light', 'Like a soft coloured lamp shining on the squares. The original shows through gently.'],
+    ['hard-light', 'Hard light', 'Like a harsh spotlight. The original comes through strongly, with vivid colour and deep shadows.'],
+    ['difference', 'Difference', 'Shows where the two pictures disagree. Places that match turn black, and the rest turn into strange inverted colours.'],
+    ['luminosity', 'Luminosity', 'Takes light and dark from the original, and colour from the shuffled squares.'],
+    ['color', 'Colour', 'The reverse of Luminosity. Takes colour from the original, and light and dark from the shuffled squares.'],
+    ['lighten', 'Lighten', 'Compares the two pictures point by point and keeps whichever is lighter.'],
+    ['darken', 'Darken', 'Compares the two pictures point by point and keeps whichever is darker.']
+  ];
+  function mix() { return Number(document.getElementById('mix').value) / 100; }
+  function thumbs() {
+    document.querySelectorAll('.mode canvas').forEach(function (c) {
+      var m = c.parentNode.getAttribute('data-mode'), w = 220, h = Math.max(1, Math.round(w * fin.height / fin.width));
+      c.width = w; c.height = h;
+      var x = c.getContext('2d');
+      x.drawImage(fin, 0, 0, w, h);
+      if (m !== 'none') { x.globalAlpha = mix(); x.globalCompositeOperation = m; x.drawImage(src, 0, 0, w, h); }
+    });
+  }
   var T = 32, cols = 0, rows = 0, pairs = [], done = 0;
   var running = false, finished = false, start = 0, raf = 0;
   var label = 'Sample picture';
@@ -178,6 +223,15 @@ button:disabled { opacity: 0.5; cursor: default; }
     for (i = n - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
     pairs = [];
     for (i = 0; i + 1 < n; i += 2) pairs.push([idx[i], idx[i + 1]]);
+    fin.width = w; fin.height = h;
+    var fx = fin.getContext('2d');
+    fx.drawImage(src, 0, 0);
+    pairs.forEach(function (p) {
+      var ax = (p[0] % cols) * T, ay = Math.floor(p[0] / cols) * T, bx = (p[1] % cols) * T, by = Math.floor(p[1] / cols) * T;
+      fx.drawImage(src, ax, ay, T, T, bx, by, T, T);
+      fx.drawImage(src, bx, by, T, T, ax, ay, T, T);
+    });
+    thumbs();
     draw(0, null);
     $('play').textContent = 'Start'; $('bar').style.width = '0';
     $('what').textContent = label + ', ' + cols + ' by ' + rows + ' squares';
@@ -193,7 +247,7 @@ button:disabled { opacity: 0.5; cursor: default; }
     sx.drawImage(src, bx, by, T, T, ax, ay, T, T);
   }
 
-  function draw(grid, flight) {
+  function draw(grid, flight, blend) {
     vx.globalAlpha = 1;
     vx.drawImage(state, 0, 0);
     if (flight) {
@@ -202,6 +256,11 @@ button:disabled { opacity: 0.5; cursor: default; }
       vx.fillStyle = ground; vx.fillRect(ax, ay, T, T); vx.fillRect(bx, by, T, T);
       vx.drawImage(src, ax, ay, T, T, ax + (bx - ax) * e, ay + (by - ay) * e, T, T);
       vx.drawImage(src, bx, by, T, T, bx + (ax - bx) * e, by + (ay - by) * e, T, T);
+    }
+    if (blend > 0 && mode !== 'none') {
+      vx.globalAlpha = blend * mix(); vx.globalCompositeOperation = mode;
+      vx.drawImage(src, 0, 0);
+      vx.globalAlpha = 1; vx.globalCompositeOperation = 'source-over';
     }
     if (grid > 0) {
       vx.globalAlpha = grid; vx.strokeStyle = ground; vx.lineWidth = Math.max(1, T * 0.08);
@@ -217,7 +276,7 @@ button:disabled { opacity: 0.5; cursor: default; }
     var n = pairs.length, dt = (D - 2 * gi) / n, t = now - start;
     if (t >= D) {
       while (done < n) commit(pairs[done++]);
-      draw(0, null); running = false; finished = true;
+      draw(0, null, 1); running = false; finished = true;
       $('bar').style.width = '100%'; $('count').textContent = n + ' of ' + n + ' swaps';
       $('play').textContent = 'Shuffle again';
       return;
@@ -227,7 +286,7 @@ button:disabled { opacity: 0.5; cursor: default; }
     while (done < target) commit(pairs[done++]);
     var flight = null;
     if (dt >= 40 && done < n && st >= 0) flight = { p: pairs[done], f: Math.min(1, (st - done * dt) / dt) };
-    draw(grid, flight);
+    draw(grid, flight, t > D - gi ? 1 - (D - t) / gi : 0);
     $('bar').style.width = (t / D * 100).toFixed(1) + '%';
     $('count').textContent = done + ' of ' + n + ' swaps';
     raf = requestAnimationFrame(frame);
@@ -270,6 +329,27 @@ button:disabled { opacity: 0.5; cursor: default; }
   $('dur').addEventListener('input', function () { $('durVal').textContent = $('dur').value + ' s'; });
   $('play').addEventListener('click', play);
   $('reset').addEventListener('click', rebuild);
+
+  MODES.forEach(function (m) {
+    var b = document.createElement('button');
+    b.className = 'mode'; b.id = 'mode-' + m[0]; b.setAttribute('data-mode', m[0]);
+    b.setAttribute('aria-pressed', m[0] === mode ? 'true' : 'false');
+    b.appendChild(document.createElement('canvas'));
+    var nm = document.createElement('b'); nm.textContent = m[1]; b.appendChild(nm);
+    var ds = document.createElement('span'); ds.textContent = m[2]; b.appendChild(ds);
+    b.addEventListener('click', function () {
+      mode = m[0];
+      document.querySelectorAll('.mode').forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+      if (finished) draw(0, null, 1);
+    });
+    $('modes').appendChild(b);
+  });
+  $('mix').addEventListener('input', function () {
+    $('mixVal').textContent = $('mix').value + '%';
+    thumbs();
+    if (finished) draw(0, null, 1);
+  });
+  $('mixVal').textContent = $('mix').value + '%';
 
   var checked = document.querySelector('input[name="tile"]:checked');
   if (checked) T = Number(checked.value);
