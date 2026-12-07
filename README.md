@@ -5,7 +5,7 @@ Source for apps.dannybarnett.com, hosted on Vercel. Each app is served under its
 | Path | App |
 | --- | --- |
 | `/museum-line/` | Museum Line, a board game about New York City museums |
-| `/deconstruct-reconstruct/` | Deconstruct and Reconstruct, a photograph cut into squares that swap places at random (sign-in required, not on the landing page) |
+| `/deconstruct-reconstruct/` | Deconstruct and Reconstruct, a photograph cut into squares that swap places at random (sign-in required; marked under construction on the landing page) |
 
 ## Layout
 
@@ -42,7 +42,7 @@ A single page that runs entirely in the browser; photos are never uploaded. It w
 site's Content-Security-Policy as it stands: system fonts only, and photos are read as `data:`
 addresses (a `blob:` address would be blocked by `img-src`).
 
-It is not linked from the landing page and sits behind HTTP Basic sign-in (`middleware.js`) until
+It is listed on the landing page as under construction and sits behind HTTP Basic sign-in (`middleware.js`) until
 photo uploads and storage are decided. The user name and password are the Vercel environment
 variables `DECONSTRUCT_USER` and `DECONSTRUCT_PASSWORD`. If either is unset the app refuses every
 request. After changing them, redeploy for the change to take effect.
