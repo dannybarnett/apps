@@ -258,5 +258,21 @@
  "NAT|The Titanosaur": {
   "file": "nat_the_titanosaur.jpg",
   "credit": "Photo: D. Benjamin Miller, CC0, via Wikimedia Commons"
+ },
+ "MOMA|Les Demoiselles d'Avignon": {
+  "file": "moma_les_demoiselles_d_avignon.jpg",
+  "credit": "Image: Wikipedia, public domain in the United States"
+ },
+ "GUG|Paris Through the Window": {
+  "file": "gug_paris_through_the_window.jpg",
+  "credit": "Image: Wikipedia, public domain in the United States"
+ },
+ "WHI|Early Sunday Morning": {
+  "file": "whi_early_sunday_morning.jpg",
+  "credit": "Image: Wikimedia Commons, public domain in the United States"
+ },
+ "WHI|Music, Pink and Blue No. 2": {
+  "file": "whi_music_pink_and_blue_no_2.jpg",
+  "credit": "Image: Wikimedia Commons, public domain in the United States"
  }
 }
