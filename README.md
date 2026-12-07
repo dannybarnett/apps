@@ -38,7 +38,9 @@ an original icon.
 
 ## Deconstruct and Reconstruct
 
-A single page that runs entirely in the browser; photos are never uploaded. It works within the
+A single page that runs entirely in the browser; photos are never uploaded. After the shuffle, the original
+photograph can be laid back over the squares in one of ten blending modes (canvas
+`globalCompositeOperation`), each previewed and described in plain words on the page. It works within the
 site's Content-Security-Policy as it stands: system fonts only, and photos are read as `data:`
 addresses (a `blob:` address would be blocked by `img-src`).
 
