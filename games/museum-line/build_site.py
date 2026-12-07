@@ -12,18 +12,22 @@ G = pathlib.Path(__file__).resolve().parent
 OUT = G.parent.parent / "public" / "museum-line"
 
 data = json.loads((G / "data" / "nyc_museum_game_data.json").read_text())
-# Checked museum web pages for individual treasures ("See the real thing").
-links = json.loads((G / "data" / "links.json").read_text())
+# Researched description and museum web page for each treasure (see data/treasure_details.json).
+details = json.loads((G / "data" / "treasure_details.json").read_text())
 known = {m["code"] + "|" + t["name"] for m in data["museums"] for t in m["treasures"]}
-for key, url in links.items():
+for key, d in details.items():
     if key.startswith("_"):
         continue
-    assert key in known, "links.json names a treasure that is not in the game: " + key
-    assert url.startswith("https://"), "links.json needs https addresses: " + key
+    assert key in known, "treasure_details.json names a treasure that is not in the game: " + key
+    assert "url" not in d or d["url"].startswith("https://"), "treasure_details.json needs https addresses: " + key
 for m in data["museums"]:
     for t in m["treasures"]:
-        if m["code"] + "|" + t["name"] in links:
-            t["url"] = links[m["code"] + "|" + t["name"]]
+        d = details.get(m["code"] + "|" + t["name"])
+        if d:
+            if d.get("note"):
+                t["note"] = d["note"]
+            if d.get("url"):
+                t["url"] = d["url"]
 credits = json.loads((G / "images" / "credits.json").read_text())
 
 for m in data["museums"]:

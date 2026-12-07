@@ -902,11 +902,13 @@ button:disabled { cursor: default; }
 .setup-foot { margin: 22px 0 8px; text-align: center; font-size: 15px; color: var(--muted); }
 .setup-foot a { color: var(--ink); font-weight: 700; text-underline-offset: 3px; }
 
-/* ------------------------------------------------------- see the real thing */
-.real-link { display: inline-block; font-size: 14px; font-weight: 700; color: #0039A6; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
-.real-link:hover { text-decoration-thickness: 2px; }
-.tcard-link { margin-top: 8px; }
-.coll-item .real-link { display: block; margin-top: 2px; width: fit-content; }
-.tlist .tname { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+/* ------------------------------------------------ link out to the real work */
+/* A small arrow after each description. Padded so the tap area is at least 24 pixels. */
+.real-link { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -4px 0 -4px 1px; vertical-align: middle; border-radius: 6px; color: #0039A6; }
+.real-link svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.real-link:hover { background: rgba(0, 57, 166, .12); }
+.tlist .tname { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; flex: 1; min-width: 0; }
 .tlist .is-gone .tname { text-decoration: none; }
 .tlist .is-gone .tname-text { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--muted); font-weight: 400; }
+.tlist .tnote { font-size: 14px; font-weight: 400; line-height: 1.4; color: #444; }
+.tlist li { align-items: flex-start; }

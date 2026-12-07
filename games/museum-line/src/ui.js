@@ -124,11 +124,23 @@
     }
     var m = museumByCode[museumCode];
     var url = urlOf[museumCode + '|' + name];
-    var text = url ? 'See the real thing' : 'Look it up';
+    var text = url ? 'View on museum website' : 'Learn more';
     if (!url) url = 'https://www.google.com/search?q=' + encodeURIComponent('"' + name + '" ' + (m ? m.name : ''));
-    return h('a', { class: 'real-link', href: url, target: '_blank', rel: 'noopener noreferrer',
-      'aria-label': text + ': ' + name + (m ? ', ' + m.name : '') + ' (opens in a new tab)' },
-      h('span', { text: text }), h('span', { class: 'real-link-arrow', 'aria-hidden': 'true', text: ' \u2197' }));
+    // Shown as a small arrow at the end of the description; the words live in the label and tooltip.
+    var a = h('a', { class: 'real-link', href: url, target: '_blank', rel: 'noopener noreferrer', title: text,
+      'aria-label': text + ': ' + name + (m ? ', ' + m.name : '') + ' (opens in a new tab)' });
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+    var path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', 'M4.5 11.5 11.5 4.5M5.5 4.5h6v6');
+    svg.appendChild(path); a.appendChild(svg);
+    return a;
+  }
+
+  /* A treasure's description with the arrow link straight after it. */
+  function noteWithLink(cls, museumCode, t) {
+    return h('span', { class: cls }, t.note ? h('span', { text: t.note + ' ' }) : null, realThingLink(museumCode, t.name));
   }
 
   function current() { return state.players[state.current]; }
@@ -931,8 +943,7 @@
         h('div', { class: 'tcard-art' }, window.TreasureArt.thumb(museum ? museum.code : where, t.name)),
         h('div', { class: 'tcard-body' },
           h('h3', { class: 'tcard-name', text: t.name }),
-          h('p', { class: 'tcard-note', text: t.note || '' }),
-          museum ? h('p', { class: 'tcard-link' }, realThingLink(museum.code, t.name)) : null,
+          museum ? h('p', { class: 'tcard-note' }, noteWithLink('note-run', museum.code, t)) : h('p', { class: 'tcard-note', text: t.note || '' }),
           window.TreasureArt.credit(museum ? museum.code : where, t.name)
             ? h('p', { class: 'tcard-credit', text: window.TreasureArt.credit(museum ? museum.code : where, t.name) }) : null));
     })));
@@ -979,7 +990,7 @@
       var gone = remaining.indexOf(t.name) < 0;
       return h('li', { class: gone ? 'is-gone' : null },
         window.TreasureArt.thumb(m.code, t.name, 'tart-sm'),
-        h('span', { class: 'tname' }, h('span', { class: 'tname-text', text: t.name }), realThingLink(m.code, t.name)),
+        h('span', { class: 'tname' }, h('span', { class: 'tname-text', text: t.name }), noteWithLink('tnote', m.code, t)),
         gone ? h('span', { class: 'credit' },
           owner ? bullet(owner, 'bullet-sm') : null,
           owner ? 'Collected by ' + owner.name : 'Collected') : null);
@@ -1032,7 +1043,7 @@
           return h('div', { class: 'coll-museum' },
             h('h4', { text: g.name }),
             h('ul', { class: 'coll-items' }, g.items.map(function (t) {
-              return h('li', { class: 'coll-item', style: { '--c': player.color } }, window.TreasureArt.thumb(t.museum, t.name, 'tart-sm'), h('div', null, h('b', { text: t.name }), h('span', { text: t.note || '' }), realThingLink(t.museum, t.name)));
+              return h('li', { class: 'coll-item', style: { '--c': player.color } }, window.TreasureArt.thumb(t.museum, t.name, 'tart-sm'), h('div', null, h('b', { text: t.name }), noteWithLink('note-run', t.museum, t)));
             })));
         }));
   }
