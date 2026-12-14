@@ -22,15 +22,30 @@
         var d = noiseBuf.getChannelData(0);
         for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       }
-      if (ctx.state === 'suspended') ctx.resume();
+      if (ctx.state !== 'running') ctx.resume();
       return ctx;
     } catch (e) { return null; }
+  }
+
+  /* Browsers put the audio engine to sleep until the page is touched, and again after the
+     page has been in the background. Waking it takes a moment, which is heard as a lag on
+     the next sound. So wake it on every touch or key press, before a sound is needed. */
+  function wake() { ensure(); }
+  ['pointerdown', 'touchend', 'keydown'].forEach(function (type) {
+    try { root.document.addEventListener(type, wake, { capture: true, passive: true }); } catch (e) { /* ignore */ }
+  });
+
+  /* Run `play` now if the audio engine is awake; otherwise as soon as it is, so a sound asked
+     for while it is waking is not scheduled in the past and bunched up with the next one. */
+  function whenReady(c, play) {
+    if (c.state === 'running') { play(); return; }
+    try { c.resume().then(function () { if (c.state === 'running') play(); }, function () {}); } catch (e) { /* ignore */ }
   }
 
   // One enveloped oscillator note.
   function tone(freq, at, dur, type, vol, slideTo) {
     var c = ensure(); if (!c) return;
-    try {
+    whenReady(c, function () { try {
       var t = c.currentTime + (at || 0);
       var o = c.createOscillator(), g = c.createGain();
       o.type = type || 'sine';
@@ -41,13 +56,13 @@
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       o.connect(g); g.connect(master);
       o.start(t); o.stop(t + dur + 0.03);
-    } catch (e) { /* ignore */ }
+    } catch (e) { /* ignore */ } });
   }
 
   // A short burst of filtered noise (clicks, rattles, whooshes).
   function noise(at, dur, freq, vol, q) {
     var c = ensure(); if (!c) return;
-    try {
+    whenReady(c, function () { try {
       var t = c.currentTime + (at || 0);
       var s = c.createBufferSource(); s.buffer = noiseBuf;
       var f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq || 1800; f.Q.value = q || 1.2;
@@ -56,7 +71,7 @@
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       s.connect(f); f.connect(g); g.connect(master);
       s.start(t, Math.random() * 0.3, dur + 0.02);
-    } catch (e) { /* ignore */ }
+    } catch (e) { /* ignore */ } });
   }
 
   var Sfx = {
@@ -68,6 +83,10 @@
     },
     click: function () { tone(660, 0, 0.06, 'triangle', 0.12); },
     // Die rattling in a cup, then a knock as it lands.
+    // One rattle of the die, and the thud when it lands. The die animation plays these itself,
+    // tick by tick, so the sound always matches what is on screen.
+    tick: function () { noise(0, 0.05, 1400 + Math.random() * 1600, 0.22, 2.5); },
+    land: function () { noise(0, 0.09, 500, 0.4, 1); tone(180, 0, 0.12, 'sine', 0.3, 90); },
     roll: function () {
       for (var i = 0; i < 9; i++) noise(i * 0.08, 0.05, 1400 + Math.random() * 1600, 0.22, 2.5);
       noise(0.74, 0.09, 500, 0.4, 1);

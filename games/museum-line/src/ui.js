@@ -486,22 +486,38 @@
     el.die.setAttribute('aria-label', label || (face ? 'Die showing ' + face : 'Die, not rolled yet'));
   }
 
+  /* Tumble the die and land it on a value. The value may be a number, or a promise of one:
+     online, the server rolls, so the die starts tumbling (and rattling) the moment the button
+     is pressed and lands when the answer arrives. It always tumbles for at least 9 ticks. */
   function animateDie(value) {
-    value = Math.max(1, Math.min(6, value | 0));
-    if (reducedMotion()) { setDie(value); return Promise.resolve(); }
+    var known = null, failed = false;
+    var clamp = function (v) { return Math.max(1, Math.min(6, v | 0)); };
+    if (typeof value === 'number') known = clamp(value);
+    else Promise.resolve(value).then(function (v) { known = clamp(v); }, function () { failed = true; });
+    if (reducedMotion()) {
+      return Promise.resolve(value).then(function (v) { setDie(clamp(v)); sfx('land'); }, function () {});
+    }
     return new Promise(function (resolve) {
       var ticks = 0, face = 0;
       el.die.classList.remove('is-landed');
       el.die.classList.add('is-rolling');
       var timer = setInterval(function () {
+        if (failed || ticks > 180) {            // no answer: stop quietly, the caller reports it
+          clearInterval(timer);
+          el.die.classList.remove('is-rolling');
+          resolve();
+          return;
+        }
         var next;
         do { next = 1 + Math.floor(Math.random() * 6); } while (next === face);
         face = next;
         setDie(face, 'Rolling');
-        if (++ticks >= 9) {
+        sfx('tick');
+        if (++ticks >= 9 && known !== null) {
           clearInterval(timer);
           el.die.classList.remove('is-rolling');
-          setDie(value);
+          setDie(known);
+          sfx('land');
           void el.die.offsetWidth;
           el.die.classList.add('is-landed');
           setTimeout(resolve, 320);
@@ -673,11 +689,9 @@
     var p = current();
     var game = state;
     var roll;
-    act('rollMove').then(function () {
-      sfx('roll');
-      roll = state.roll;
-      return roll ? animateDie(roll) : null;
-    }).then(function () {
+    var asked = act('rollMove').then(function () { roll = state.roll; return roll; });
+    var tumbled = animateDie(asked);
+    asked.then(function () { return tumbled; }).then(function () {
       if (state !== game) return;
       busy = false;
       if (state.phase === 'choose' && state.destinations && state.destinations.length) {
@@ -782,12 +796,13 @@
     collectCtx = { game: game, player: p, seat: state.current, museum: museum, had: p.treasures.length, left: museum ? stockCount(museum.code) : 0 };
 
     var roll;
-    act('rollCollect').then(function () {
-      sfx('roll');
+    var asked = act('rollCollect').then(function () {
       roll = state.roll || 1;
       if (collectCtx) collectCtx.roll = roll;
-      return animateDie(roll);
-    }).then(function () {
+      return roll;
+    });
+    var tumbled = animateDie(asked);
+    asked.then(function () { return tumbled; }).then(function () {
       if (state !== game) return;
       if (state.phase === 'pick') {
         busy = false;
@@ -1330,9 +1345,8 @@
 
     var done = null, text = '';
     if (ev.type === 'rolled' || ev.type === 'rolledCollect') {
-      sfx('roll'); done = animateDie(ev.roll);
+      done = animateDie(ev.roll);
     } else if (ev.type === 'turn' && ev.roll) {
-      sfx('roll');
       done = animateDie(ev.roll).then(function () { toast(who.name + ' rolled ' + ev.roll + ' and could not move.'); });
     } else if (ev.type === 'moved' && ev.path && ev.path.length) {
       text = who.name + ' rode to ' + (ev.museum && museumByCode[ev.museum] ? museumByCode[ev.museum].name : stationName(ev.station)) + '.';
