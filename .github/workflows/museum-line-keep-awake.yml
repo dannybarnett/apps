@@ -1,0 +1,39 @@
+# Keeps the Museum Line game server awake.
+#
+# The server is a free Supabase project, and Supabase pauses free projects after about a week
+# with no activity (this happened on 14 December 2026). Once a day this job asks the server
+# for a room that does not exist. That reads the database, changes nothing, and counts as use.
+#
+# The healthy answer is "404, no game found". Anything else fails the job, so GitHub emails
+# the repository owner: a useful early warning that online play is down.
+#
+# Note: GitHub switches off scheduled jobs after 60 days without a commit to the repository,
+# and sends an email when it does. Any push switches them back on.
+name: Museum Line keep awake
+
+on:
+  schedule:
+    - cron: "17 9 * * *"   # every day at 09:17 UTC
+  workflow_dispatch:        # can also be run by hand from the Actions tab
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ask the game server for a room that does not exist
+        run: |
+          status=$(curl -sS -m 30 -o reply.json -w '%{http_code}' \
+            -X POST 'https://tfbslrvdntcgsbgqonsd.supabase.co/functions/v1/museum-line' \
+            -H 'Content-Type: application/json' \
+            -H 'Origin: https://apps.dannybarnett.com' \
+            -d '{"action":"get","code":"AWAKE"}') || status=000
+          echo "Server answered with status $status"
+          cat reply.json 2>/dev/null || true
+          echo
+          if [ "$status" != "404" ]; then
+            echo "Expected 404 (no such game). The game server may be paused or broken."
+            exit 1
+          fi
