@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Deconstruct and Reconstruct</title>
 <link rel="icon" href="data:,">
-<meta name="description" content="Break a photograph into shuffled squares, blend the original back in, and save the process as a short film.">
+<meta name="description" content="Break a photograph into shuffled squares, blend the original back in or rebuild a second picture from the squares, and save the process as a short film.">
 <link rel="canonical" href="https://apps.dannybarnett.com/deconstruct-reconstruct/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Deconstruct and Reconstruct">
@@ -108,6 +108,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 .actions { display: flex; flex-direction: column; gap: 8px; }
 .note { font-size: 0.85rem; color: var(--muted); margin: 0; }
+.group { display: flex; flex-direction: column; gap: 18px; }
+.thumb { width: 100%; border-radius: 2px; background: var(--ground); }
 #dl { font-size: 0.85rem; color: var(--accent); }
 .blend { display: flex; flex-direction: column; gap: 10px; }
 .blend .note { max-width: 70ch; font-size: 0.9rem; }
@@ -124,7 +126,7 @@ button:disabled { opacity: 0.5; cursor: default; }
   <header>
     <a class="home" href="/">Apps</a>
     <h1>Deconstruct and Reconstruct</h1>
-    <p>Break a photograph into shuffled squares, bring the original back through a blend, and save the whole process as a short film.</p>
+    <p>Break a photograph into shuffled squares, bring the original back through a blend or rebuild a second picture out of the squares, and save the whole process as a short film.</p>
   </header>
 
   <ol class="steps" aria-label="Steps">
@@ -170,18 +172,59 @@ button:disabled { opacity: 0.5; cursor: default; }
 
     <div class="rail" data-step="2" hidden>
       <h2>Reconstruction</h2>
-      <p class="note">Bring the original photograph back by blending it with the shuffled squares. Choose a blend below the picture.</p>
       <div class="field">
-        <span class="label">Which picture lies on top</span>
-        <div class="seg two" role="radiogroup" aria-label="Which picture lies on top">
-          <label><input type="radio" name="top" id="topOriginal" value="original" checked><span>Original</span></label>
-          <label><input type="radio" name="top" id="topSquares" value="squares"><span>Squares</span></label>
+        <span class="label">Technique</span>
+        <div class="seg two" role="radiogroup" aria-label="Reconstruction technique">
+          <label><input type="radio" name="tech" id="techBlend" value="blend" checked><span>Blend</span></label>
+          <label><input type="radio" name="tech" id="techMatch" value="match"><span>Match</span></label>
         </div>
       </div>
-      <div class="field">
-        <div class="row"><span class="label">Overlay strength</span><span class="val" id="mixVal">100%</span></div>
-        <input type="range" id="mix" min="10" max="100" step="5" value="100" aria-label="Strength of the top picture">
-        <p class="note">How strongly the top picture shows. Lower values let more of the bottom picture through.</p>
+      <div class="group" id="blendCtl">
+        <p class="note">Bring the original photograph back by blending it with the shuffled squares. Choose a blend below the picture.</p>
+        <div class="field">
+          <span class="label">Which picture lies on top</span>
+          <div class="seg two" role="radiogroup" aria-label="Which picture lies on top">
+            <label><input type="radio" name="top" id="topOriginal" value="original" checked><span>Original</span></label>
+            <label><input type="radio" name="top" id="topSquares" value="squares"><span>Squares</span></label>
+          </div>
+        </div>
+        <div class="field">
+          <div class="row"><span class="label">Overlay strength</span><span class="val" id="mixVal">100%</span></div>
+          <input type="range" id="mix" min="10" max="100" step="5" value="100" aria-label="Strength of the top picture">
+          <p class="note">How strongly the top picture shows. Lower values let more of the bottom picture through.</p>
+        </div>
+      </div>
+      <div class="group" id="matchCtl" hidden>
+        <p class="note">Rebuild a second, completely different picture out of this photograph's squares. Every square is measured (its colour, how light or dark it is, and the pattern inside it) and moved to the place where the second picture looks most like it.</p>
+        <div class="field">
+          <span class="label">Second picture</span>
+          <canvas class="thumb" id="thumb2" width="268" height="179" aria-label="Second picture"></canvas>
+          <label class="file">Choose a second photo<input type="file" id="file2" accept="image/*"></label>
+          <p class="note">Or drop an image onto the picture while Match is selected. It is trimmed to the shape of the first photograph, and it stays in this browser.</p>
+        </div>
+        <div class="field">
+          <span class="label">How the squares are used</span>
+          <div class="seg two" role="radiogroup" aria-label="How the squares are used">
+            <label><input type="radio" name="use" id="useOnce" value="once" checked><span>Once each</span></label>
+            <label><input type="radio" name="use" id="useRepeat" value="repeat"><span>Can repeat</span></label>
+          </div>
+          <p class="note" id="useNote"></p>
+        </div>
+        <div class="field">
+          <div class="row"><span class="label">Colour</span><span class="val" id="colVal">50%</span></div>
+          <input type="range" id="col" min="0" max="100" step="5" value="50" aria-label="How much colour counts when matching squares">
+          <p class="note">How much colour counts against light and dark. At 0% squares are matched on light and dark alone, so the second picture appears in whatever colours the first photograph offers. At 100% only colour is compared.</p>
+        </div>
+        <div class="field">
+          <div class="row"><span class="label">Detail</span><span class="val" id="detVal">50%</span></div>
+          <input type="range" id="det" min="0" max="100" step="5" value="50" aria-label="How much the pattern inside a square counts">
+          <p class="note">How much the pattern inside a square counts: how busy it is, and which part of it is lighter.</p>
+        </div>
+        <div class="field">
+          <div class="row"><span class="label">Rebuild time</span><span class="val" id="rdurVal">8 s</span></div>
+          <input type="range" id="rdur" min="3" max="20" step="1" value="8" aria-label="Rebuild time in seconds">
+        </div>
+        <button id="watch">Watch it rebuild</button>
       </div>
       <div class="actions">
         <button class="primary" id="next2" data-go="3">Next: Final artwork</button>
@@ -191,7 +234,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 
     <div class="rail" data-step="3" hidden>
       <h2>Final artwork</h2>
-      <p class="note">The whole process as one short film: the photograph breaks into squares, the squares trade places, then the original returns through your chosen blend.</p>
+      <p class="note" id="filmNote"></p>
       <div class="row"><span class="label">Film length</span><span class="val" id="filmLen"></span></div>
       <div class="actions">
         <button class="primary" id="playFilm">Play the film</button>
@@ -223,10 +266,15 @@ button:disabled { opacity: 0.5; cursor: default; }
   var fin = mk();     // finished shuffle
   var comp = mk();    // finished shuffle and original blended: the final artwork
   var sx = state.getContext('2d');
-  var T = 32, cols = 0, rows = 0, pairs = [], done = 0;
+  var T = 32, cols = 0, rows = 0, pairs = [];
   var step = 1, shuffled = false, running = false, raf = 0, start = 0, plan = null;
   var mode = 'overlay', onTop = 'original';
   var label = 'Sample picture';
+  // Reconstruction technique: 'blend' lays the original over the shuffled squares; 'match' rebuilds a second picture from them.
+  var technique = 'blend', reuse = false, label2 = 'Sample second picture', pv = 0, tv = 0;
+  var tfull = mk();   // scaled second picture
+  var tgt = mk();     // second picture trimmed to the shape of the original
+  var match = { key: '', akey: '', mkey: '', from: null, A: null, B: null, want: null, moves: [] };
   var rec = null, lastUrl = null;
   var ground = getComputedStyle(document.documentElement).getPropertyValue('--ground').trim() || '#101317';
 
@@ -258,7 +306,9 @@ button:disabled { opacity: 0.5; cursor: default; }
   }
   function buildComp() {
     comp.width = fin.width; comp.height = fin.height;
-    blendInto(comp.getContext('2d'), mode, comp.width, comp.height);
+    var x = comp.getContext('2d');
+    if (technique === 'match') { ensureMatch(); for (var i = 0; i < match.want.length; i++) put(x, i, match.want[i]); }
+    else blendInto(x, mode, comp.width, comp.height);
   }
   function thumbs() {
     document.querySelectorAll('.mode canvas').forEach(function (c) {
@@ -283,18 +333,172 @@ button:disabled { opacity: 0.5; cursor: default; }
     });
   }
 
+  // The sample second picture: a sailing boat, drawn in large plain shapes so that it survives being rebuilt from big squares.
+  function sample2() {
+    tfull.width = 960; tfull.height = 640;
+    var c = tfull.getContext('2d');
+    var g = c.createLinearGradient(0, 0, 0, 430);
+    g.addColorStop(0, '#7fc4e8'); g.addColorStop(1, '#f3efe2');
+    c.fillStyle = g; c.fillRect(0, 0, 960, 430);
+    c.fillStyle = '#ffd27a'; c.beginPath(); c.arc(200, 150, 70, 0, 7); c.fill();
+    g = c.createLinearGradient(0, 430, 0, 640);
+    g.addColorStop(0, '#1d5f8f'); g.addColorStop(1, '#0a2540');
+    c.fillStyle = g; c.fillRect(0, 430, 960, 210);
+    c.fillStyle = '#fbfaf5'; c.beginPath(); c.moveTo(560, 60); c.lineTo(560, 440); c.lineTo(830, 440); c.fill();
+    c.fillStyle = '#d9482f'; c.beginPath(); c.moveTo(530, 130); c.lineTo(530, 440); c.lineTo(330, 440); c.fill();
+    c.fillStyle = '#1a1410'; c.beginPath(); c.moveTo(280, 460); c.lineTo(880, 460); c.lineTo(800, 540); c.lineTo(350, 540); c.fill();
+    c.fillRect(538, 50, 14, 420);
+  }
+
   function px(i) { return (i % cols) * T; }
   function py(i) { return Math.floor(i / cols) * T; }
-  function swapOnto(x, p) {
-    var ax = px(p[0]), ay = py(p[0]), bx = px(p[1]), by = py(p[1]);
-    x.drawImage(src, ax, ay, T, T, bx, by, T, T);
-    x.drawImage(src, bx, by, T, T, ax, ay, T, T);
+  // Draw one square of the original at another place in the grid.
+  function put(x, pos, tile) { x.drawImage(src, px(tile), py(tile), T, T, px(pos), py(pos), T, T); }
+  // A move is [place, other place, square that lands on the first place, square that lands on the other].
+  // The two squares trade places. The other place is -1 when a square is only copied in.
+  function apply(x, m) { put(x, m[0], m[2]); if (m[1] >= 0) put(x, m[1], m[3]); }
+
+  // ---- Match: rebuild a second picture out of the squares of the first ----
+  var D = 8, LIN = new Float32Array(256);
+  for (var li = 0; li < 256; li++) { var lc = li / 255; LIN[li] = lc <= 0.04045 ? lc / 12.92 : Math.pow((lc + 0.055) / 1.055, 2.4); }
+
+  // Measure every square of a picture. Eight numbers each: average colour in OKLab (a colour space where equal
+  // distances look like equal differences: lightness, green to red, blue to yellow), contrast (how much lightness
+  // varies inside the square), and how far each quarter of the square is lighter or darker than the whole.
+  function describe(cv) {
+    var w = cv.width, d = cv.getContext('2d').getImageData(0, 0, w, cv.height).data;
+    var n = cols * rows, F = new Float32Array(n * D), half = T / 2, area = T * T, q = [0, 0, 0, 0];
+    for (var i = 0; i < n; i++) {
+      var x0 = px(i), y0 = py(i), sL = 0, sA = 0, sB = 0, sL2 = 0;
+      q[0] = q[1] = q[2] = q[3] = 0;
+      for (var y = 0; y < T; y++) {
+        var o = ((y0 + y) * w + x0) * 4, qy = y < half ? 0 : 2;
+        for (var x = 0; x < T; x++, o += 4) {
+          var r = LIN[d[o]], g = LIN[d[o + 1]], b = LIN[d[o + 2]];
+          var l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+          var m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+          var s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+          var L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+          sL += L; sL2 += L * L;
+          sA += 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+          sB += 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+          q[qy + (x < half ? 0 : 1)] += L;
+        }
+      }
+      var mean = sL / area, k = i * D;
+      F[k] = mean; F[k + 1] = sA / area; F[k + 2] = sB / area;
+      F[k + 3] = Math.sqrt(Math.max(0, sL2 / area - mean * mean));
+      for (var j = 0; j < 4; j++) F[k + 4 + j] = q[j] / (area / 4) - mean;
+    }
+    return F;
+  }
+
+  // Decide which square of the original goes to each place, so that the grid looks as much like the second picture as it can.
+  function solve() {
+    var n = cols * rows, A = match.A, B = match.B, i, j, k, e;
+    var c = Number($('col').value) / 100, dv = Number($('det').value) / 100;
+    var wl = Math.sqrt(2 * (1 - c)), wc = Math.sqrt(2 * c), wd = Math.sqrt(2 * dv);
+    var wt = [wl, wc, wc, wd, wd, wd, wd, wd];
+    // Stretch the second picture's range of light and dark to the range the first photograph can supply.
+    var ma = 0, mb = 0, va = 0, vb = 0;
+    for (i = 0; i < n; i++) { ma += A[i * D]; mb += B[i * D]; }
+    ma /= n; mb /= n;
+    for (i = 0; i < n; i++) { e = A[i * D] - ma; va += e * e; e = B[i * D] - mb; vb += e * e; }
+    var gain = Math.min(4, Math.max(0.25, Math.sqrt(va / n) / Math.max(Math.sqrt(vb / n), 1e-4)));
+    var SA = new Float32Array(n * D), SB = new Float32Array(n * D);
+    for (i = 0; i < n; i++) {
+      k = i * D;
+      for (j = 0; j < D; j++) SA[k + j] = A[k + j] * wt[j];
+      SB[k] = ((B[k] - mb) * gain + ma) * wt[0]; SB[k + 1] = B[k + 1] * wt[1]; SB[k + 2] = B[k + 2] * wt[2];
+      for (j = 3; j < D; j++) SB[k + j] = B[k + j] * gain * wt[j];
+    }
+    // How unlike a square and a place are. It stops counting early once the answer is known to be over the limit.
+    function gap(a, b, limit) { var s = 0, g; a *= D; b *= D; for (var u = 0; u < D && s < limit; u++) { g = SA[a + u] - SB[b + u]; s += g * g; } return s; }
+    var want = new Int32Array(n), sa = [], sb = [];
+    for (i = 0; i < n; i++) { sa.push(i); sb.push(i); }
+
+    if (reuse) {
+      // Every place takes the closest square, even if that square is already in use elsewhere. The squares are
+      // sorted along whichever colour measure spreads them most, so the search can stop as soon as nothing closer is possible.
+      var ax = 0, spread = -1;
+      for (j = 0; j < 3; j++) {
+        var mu = 0, vr = 0;
+        for (i = 0; i < n; i++) mu += SA[i * D + j];
+        mu /= n;
+        for (i = 0; i < n; i++) { e = SA[i * D + j] - mu; vr += e * e; }
+        if (vr > spread) { spread = vr; ax = j; }
+      }
+      sa.sort(function (p, r) { return SA[p * D + ax] - SA[r * D + ax]; });
+      for (i = 0; i < n; i++) {
+        var v = SB[i * D + ax], lo = 0, hi = n, mid, best = Infinity, dl, dh, cand, gd;
+        while (lo < hi) { mid = (lo + hi) >> 1; if (SA[sa[mid] * D + ax] < v) lo = mid + 1; else hi = mid; }
+        hi = lo; lo--;
+        while (lo >= 0 || hi < n) {
+          dl = lo >= 0 ? v - SA[sa[lo] * D + ax] : Infinity; dh = hi < n ? SA[sa[hi] * D + ax] - v : Infinity;
+          if (dl < dh) { if (dl * dl >= best) break; cand = sa[lo--]; } else { if (dh * dh >= best) break; cand = sa[hi++]; }
+          gd = gap(cand, i, best);
+          if (gd < best) { best = gd; want[i] = cand; }
+        }
+      }
+      return want;
+    }
+
+    // Every square is used exactly once. Start by pairing squares and places in order from darkest to lightest,
+    // then try trading the squares at two places many times over, keeping a trade whenever it brings both closer in total.
+    sa.sort(function (p, r) { return A[p * D] - A[r * D]; });
+    sb.sort(function (p, r) { return B[p * D] - B[r * D]; });
+    for (i = 0; i < n; i++) want[sb[i]] = sa[i];
+    var seed = 2463534242, a, b, cur;
+    for (var it = Math.min(n * 300, 1200000); it > 0; it--) {
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; i = (seed >>> 0) % n;
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; j = (seed >>> 0) % n;
+      a = want[i]; b = want[j];
+      cur = gap(a, i, Infinity) + gap(b, j, Infinity);
+      if (gap(a, j, cur) + gap(b, i, cur) < cur) { want[i] = b; want[j] = a; }
+    }
+    return want;
+  }
+
+  // The moves that turn the shuffled squares into the matched picture, one place at a time in a random order.
+  function planMoves() {
+    var n = cols * rows, want = match.want, at = new Int32Array(n), where = new Int32Array(n), order = [], i, j, t;
+    for (i = 0; i < n; i++) { at[i] = i; order.push(i); }
+    pairs.forEach(function (p) { at[p[0]] = p[2]; at[p[1]] = p[3]; });
+    for (i = 0; i < n; i++) where[at[i]] = i;
+    for (i = n - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = order[i]; order[i] = order[j]; order[j] = t; }
+    var moves = [];
+    order.forEach(function (p) {
+      var w = want[p], u = at[p], q;
+      if (u === w) return;
+      if (reuse) { moves.push([p, -1, w, 0]); return; }
+      q = where[w];
+      at[p] = w; at[q] = u; where[w] = p; where[u] = q;
+      moves.push([p, q, w, u]);
+    });
+    return moves;
+  }
+
+  // Bring everything the match needs up to date, doing only the work that has gone stale.
+  function ensureMatch() {
+    var w = src.width, h = src.height, key = [pv, tv, T, w, h].join('/');
+    if (match.key !== key) {
+      tgt.width = w; tgt.height = h;
+      var s = Math.max(w / tfull.width, h / tfull.height), dw = tfull.width * s, dh = tfull.height * s;
+      tgt.getContext('2d').drawImage(tfull, (w - dw) / 2, (h - dh) / 2, dw, dh);
+      match.A = describe(src); match.B = describe(tgt); match.key = key; match.akey = '';
+      var th = $('thumb2');
+      th.height = Math.max(1, Math.round(th.width * h / w));
+      th.getContext('2d').drawImage(tgt, 0, 0, th.width, th.height);
+    }
+    var akey = [key, $('col').value, $('det').value, reuse].join('/');
+    if (match.akey !== akey) { match.want = solve(); match.akey = akey; match.mkey = ''; }
+    if (match.mkey !== akey || match.from !== pairs) { match.moves = planMoves(); match.mkey = akey; match.from = pairs; }
   }
 
   // New photo or new square size: cut the picture and decide every swap in advance.
   function rebuild() {
     cancelRun(); cancelRec();
-    shuffled = false; done = 0;
+    shuffled = false;
     cols = Math.floor(full.width / T); rows = Math.floor(full.height / T);
     var w = cols * T, h = rows * T;
     src.width = state.width = fin.width = view.width = w; src.height = state.height = fin.height = view.height = h;
@@ -303,19 +507,24 @@ button:disabled { opacity: 0.5; cursor: default; }
     for (i = 0; i < n; i++) idx[i] = i;
     for (i = n - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
     pairs = [];
-    for (i = 0; i + 1 < n; i += 2) pairs.push([idx[i], idx[i + 1]]);
+    for (i = 0; i + 1 < n; i += 2) pairs.push([idx[i], idx[i + 1], idx[i + 1], idx[i]]);
     var fx = fin.getContext('2d');
     fx.drawImage(src, 0, 0);
-    pairs.forEach(function (p) { swapOnto(fx, p); });
+    pairs.forEach(function (p) { apply(fx, p); });
     buildComp(); thumbs(); rest();
   }
 
-  // Timeline of a run, in milliseconds. A film adds a hold on the original, the blend and a hold on the result.
-  function timeline(film) {
-    var S = Number($('dur').value) * 1000;
-    var hold0 = film ? 700 : 0, gi = 800, go = 600, bl = film && mode !== 'none' ? 1200 : 0, hold1 = film ? 1500 : 0;
-    var a = hold0, b = a + gi, c = b + S, d = c + go, e = d + bl;
-    return { S: S, a: a, b: b, c: c, d: d, bl: bl, total: e + hold1, film: film };
+  // Timeline of a run, in milliseconds. There are three kinds: 'shuffle' (the squares trade places), 'rebuild'
+  // (the shuffled squares rearrange into the second picture) and 'film' (everything, with a hold on the original,
+  // the chosen reconstruction and a hold on the result).
+  function timeline(kind) {
+    var film = kind === 'film';
+    var S = kind === 'rebuild' ? 0 : Number($('dur').value) * 1000;
+    var M = kind !== 'shuffle' && technique === 'match' ? Number($('rdur').value) * 1000 : 0;
+    var hold0 = film ? 700 : 0, gi = 800, go = 600, hold1 = film ? 1500 : 0;
+    var bl = film && technique === 'blend' && mode !== 'none' ? 1200 : 0;
+    var a = hold0, b = a + gi, c = b + S, c2 = c + M, d = c2 + go, e = d + bl;
+    return { S: S, M: M, a: a, b: b, c: c, c2: c2, d: d, bl: bl, total: e + hold1, kind: kind };
   }
 
   // The picture as it sits when nothing is moving, for the current step.
@@ -326,10 +535,11 @@ button:disabled { opacity: 0.5; cursor: default; }
     $('bar').style.width = step === 1 && !shuffled ? '0' : '100%';
     $('what').textContent = label + ', ' + cols + ' by ' + rows + ' squares';
     $('count').textContent = step === 1 ? (shuffled ? n + ' of ' + n + ' swaps' : n + ' swaps ready')
+      : technique === 'match' ? 'Matched to ' + label2 + ', ' + (reuse ? 'squares can repeat' : 'each square once')
       : modeName() + (mode === 'none' ? '' : ', ' + (onTop === 'squares' ? 'squares' : 'original') + ' on top, ' + $('mix').value + '%');
     $('play').textContent = shuffled ? 'Shuffle again' : 'Start';
     $('next1').className = shuffled ? 'primary' : ''; $('play').className = shuffled ? '' : 'primary';
-    $('filmLen').textContent = 'about ' + Math.round(timeline(true).total / 1000) + ' s';
+    $('filmLen').textContent = 'about ' + Math.round(timeline('film').total / 1000) + ' s';
   }
 
   function cancelRun() { cancelAnimationFrame(raf); running = false; }
@@ -338,35 +548,42 @@ button:disabled { opacity: 0.5; cursor: default; }
     rec = null;
   }
 
-  function run(film, after) {
+  function run(kind, after) {
     cancelRun();
-    sx.drawImage(src, 0, 0); done = 0;
-    plan = timeline(film); plan.after = after;
+    if (technique === 'match') ensureMatch();
+    plan = timeline(kind); plan.after = after; plan.segs = [];
+    sx.drawImage(kind === 'rebuild' ? fin : src, 0, 0);
+    if (plan.S && pairs.length) plan.segs.push({ moves: pairs, t0: plan.b, dur: plan.S, done: 0, unit: ' swaps' });
+    if (plan.M && match.moves.length) plan.segs.push({ moves: match.moves, t0: plan.c, dur: plan.M, done: 0, unit: reuse ? ' squares placed' : ' swaps into place' });
     running = true; start = performance.now(); raf = requestAnimationFrame(frame);
   }
 
   function frame(now) {
-    var P = plan, t = now - start, n = pairs.length, dt = P.S / n;
+    var P = plan, t = now - start, fly = null, said = '';
     if (t >= P.total) {
       running = false;
-      if (!P.film) shuffled = true;
+      if (P.kind === 'shuffle') shuffled = true;
       rest();
       if (P.after) P.after();
       return;
     }
-    var st = t - P.b, target = Math.max(0, Math.min(n, Math.floor(st / dt)));
-    while (done < target) swapOnto(sx, pairs[done++]);
+    P.segs.forEach(function (g) {
+      var n = g.moves.length, dt = g.dur / n, st = t - g.t0, target = Math.max(0, Math.min(n, Math.floor(st / dt)));
+      while (g.done < target) apply(sx, g.moves[g.done++]);
+      if (st >= 0 || !said) said = g.done + ' of ' + n + g.unit;
+      if (dt >= 40 && st >= 0 && g.done < n && g.moves[g.done][1] >= 0) fly = [g.moves[g.done], Math.min(1, (st - g.done * dt) / dt)];
+    });
     vx.globalAlpha = 1;
     vx.drawImage(state, 0, 0);
-    if (dt >= 40 && done < n && st >= 0) {
-      var p = pairs[done], f = Math.min(1, (st - done * dt) / dt), e = f * f * (3 - 2 * f);
-      var ax = px(p[0]), ay = py(p[0]), bx = px(p[1]), by = py(p[1]);
+    if (fly) {
+      var m = fly[0], f = fly[1], e = f * f * (3 - 2 * f);
+      var ax = px(m[0]), ay = py(m[0]), bx = px(m[1]), by = py(m[1]);
       vx.fillStyle = ground; vx.fillRect(ax, ay, T, T); vx.fillRect(bx, by, T, T);
-      vx.drawImage(src, ax, ay, T, T, ax + (bx - ax) * e, ay + (by - ay) * e, T, T);
-      vx.drawImage(src, bx, by, T, T, bx + (ax - bx) * e, by + (ay - by) * e, T, T);
+      vx.drawImage(src, px(m[3]), py(m[3]), T, T, ax + (bx - ax) * e, ay + (by - ay) * e, T, T);
+      vx.drawImage(src, px(m[2]), py(m[2]), T, T, bx + (ax - bx) * e, by + (ay - by) * e, T, T);
     }
     if (P.bl && t > P.d) { vx.globalAlpha = Math.min(1, (t - P.d) / P.bl); vx.drawImage(comp, 0, 0); vx.globalAlpha = 1; }
-    var grid = t < P.a ? 0 : t < P.b ? (t - P.a) / (P.b - P.a) : t < P.c ? 1 : t < P.d ? 1 - (t - P.c) / (P.d - P.c) : 0;
+    var grid = t < P.a ? 0 : t < P.b ? (t - P.a) / (P.b - P.a) : t < P.c2 ? 1 : t < P.d ? 1 - (t - P.c2) / (P.d - P.c2) : 0;
     if (grid > 0) {
       vx.globalAlpha = grid; vx.strokeStyle = ground; vx.lineWidth = Math.max(1, T * 0.08);
       vx.beginPath();
@@ -375,7 +592,7 @@ button:disabled { opacity: 0.5; cursor: default; }
       vx.stroke(); vx.globalAlpha = 1;
     }
     $('bar').style.width = (t / P.total * 100).toFixed(1) + '%';
-    $('count').textContent = t > P.d && P.bl ? 'Blending' : done + ' of ' + n + ' swaps';
+    $('count').textContent = t > P.d && P.bl ? 'Blending' : said;
     raf = requestAnimationFrame(frame);
   }
 
@@ -383,7 +600,7 @@ button:disabled { opacity: 0.5; cursor: default; }
     cancelRun(); cancelRec();
     step = n;
     document.querySelectorAll('.rail').forEach(function (r) { r.hidden = Number(r.getAttribute('data-step')) !== n; });
-    $('blend').hidden = n !== 2;
+    $('blend').hidden = n !== 2 || technique !== 'blend';
     for (var i = 1; i <= 3; i++) {
       if (i === n) $('step' + i).setAttribute('aria-current', 'step'); else $('step' + i).removeAttribute('aria-current');
     }
@@ -417,21 +634,22 @@ button:disabled { opacity: 0.5; cursor: default; }
     };
     rec = r; r.start();
     $('msg').textContent = 'Recording. The film plays once from start to finish.';
-    run(true, function () { setTimeout(function () { if (rec === r && r.state === 'recording') r.stop(); }, 400); });
+    run('film', function () { setTimeout(function () { if (rec === r && r.state === 'recording') r.stop(); }, 400); });
   }
 
   // The photo is read as a data: address, not a blob: one, because the site's
   // Content-Security-Policy only lets images come from this site or from data: addresses.
-  function load(file) {
+  function load(file, second) {
     if (!file || file.type.indexOf('image/') !== 0) { $('what').textContent = 'That file is not an image. Choose a JPEG or PNG photo.'; return; }
     var cannot = function () { $('what').textContent = 'This browser could not open that image. Try a JPEG or PNG.'; };
     var reader = new FileReader(), img = new Image();
     img.onload = function () {
-      var s = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
-      full.width = Math.max(128, Math.round(img.naturalWidth * s));
-      full.height = Math.max(128, Math.round(img.naturalHeight * s));
-      full.getContext('2d').drawImage(img, 0, 0, full.width, full.height);
-      label = file.name; rebuild(); go(1);
+      var s = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight)), c = second ? tfull : full;
+      c.width = Math.max(128, Math.round(img.naturalWidth * s));
+      c.height = Math.max(128, Math.round(img.naturalHeight * s));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      if (second) { label2 = file.name; tv++; cancelRun(); cancelRec(); buildComp(); rest(); }
+      else { label = file.name; pv++; rebuild(); go(1); }
     };
     img.onerror = cannot;
     reader.onerror = cannot;
@@ -439,11 +657,12 @@ button:disabled { opacity: 0.5; cursor: default; }
     reader.readAsDataURL(file);
   }
 
-  $('file').addEventListener('change', function (e) { load(e.target.files[0]); });
+  $('file').addEventListener('change', function (e) { load(e.target.files[0], false); });
+  $('file2').addEventListener('change', function (e) { load(e.target.files[0], true); });
   var stage = $('stage');
   stage.addEventListener('dragover', function (e) { e.preventDefault(); stage.classList.add('drop'); });
   stage.addEventListener('dragleave', function () { stage.classList.remove('drop'); });
-  stage.addEventListener('drop', function (e) { e.preventDefault(); stage.classList.remove('drop'); load(e.dataTransfer.files[0]); });
+  stage.addEventListener('drop', function (e) { e.preventDefault(); stage.classList.remove('drop'); load(e.dataTransfer.files[0], step === 2 && technique === 'match'); });
   document.querySelectorAll('input[name="tile"]').forEach(function (r) {
     r.addEventListener('change', function () { T = Number(r.value); rebuild(); });
   });
@@ -452,13 +671,13 @@ button:disabled { opacity: 0.5; cursor: default; }
     if (running) return;
     if (shuffled) rebuild();
     $('play').textContent = 'Running';
-    run(false);
+    run('shuffle');
   });
   $('reset').addEventListener('click', rebuild);
   document.querySelectorAll('[data-go]').forEach(function (b) {
     b.addEventListener('click', function () { go(Number(b.getAttribute('data-go'))); });
   });
-  $('playFilm').addEventListener('click', function () { cancelRec(); run(true); });
+  $('playFilm').addEventListener('click', function () { cancelRec(); run('film'); });
   $('saveVideo').addEventListener('click', record);
   $('saveImage').addEventListener('click', function () {
     cancelRun(); cancelRec(); rest();
@@ -499,12 +718,38 @@ button:disabled { opacity: 0.5; cursor: default; }
     buildComp(); thumbs(); rest();
   });
 
+  function applyTech() {
+    var r = document.querySelector('input[name="tech"]:checked'), u = document.querySelector('input[name="use"]:checked');
+    technique = r ? r.value : 'blend'; reuse = !!u && u.value === 'repeat';
+    $('blendCtl').hidden = technique !== 'blend'; $('matchCtl').hidden = technique !== 'match';
+    $('blend').hidden = step !== 2 || technique !== 'blend';
+    $('useNote').textContent = reuse
+      ? 'Every place takes the closest square, so the likeness is stronger, but popular squares repeat and others are left out.'
+      : 'A true rearrangement: every square of the photograph appears exactly once.';
+    $('filmNote').textContent = 'The whole process as one short film: the photograph breaks into squares, the squares trade places, then '
+      + (technique === 'match' ? 'they rearrange themselves into the second picture.' : 'the original returns through your chosen blend.');
+  }
+  document.querySelectorAll('input[name="tech"], input[name="use"]').forEach(function (r) {
+    r.addEventListener('change', function () { cancelRun(); cancelRec(); applyTech(); buildComp(); rest(); });
+  });
+  // The picture follows the sliders as they move, except on the finest grids, where it waits until the slider is let go.
+  function rematch() { cancelRun(); cancelRec(); buildComp(); rest(); }
+  ['col', 'det'].forEach(function (id) {
+    $(id).addEventListener('input', function () { $(id + 'Val').textContent = $(id).value + '%'; if (cols * rows <= 4096) rematch(); });
+    $(id).addEventListener('change', rematch);
+  });
+  $('rdur').addEventListener('input', function () { $('rdurVal').textContent = $('rdur').value + ' s'; if (!running) rest(); });
+  $('watch').addEventListener('click', function () { cancelRec(); run('rebuild'); });
+
   var checked = document.querySelector('input[name="tile"]:checked');
   if (checked) T = Number(checked.value);
   $('durVal').textContent = $('dur').value + ' s';
   $('mixVal').textContent = $('mix').value + '%';
-  applyTop();
-  sample(); rebuild(); go(1);
+  $('colVal').textContent = $('col').value + '%';
+  $('detVal').textContent = $('det').value + '%';
+  $('rdurVal').textContent = $('rdur').value + ' s';
+  applyTop(); applyTech();
+  sample(); sample2(); rebuild(); go(1);
 })();
 </script>
 </body>

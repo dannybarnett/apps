@@ -5,7 +5,7 @@ Source for apps.dannybarnett.com, hosted on Vercel. Each app is served under its
 | Path | App |
 | --- | --- |
 | `/museum-line/` | Museum Line, a board game about New York City museums |
-| `/deconstruct-reconstruct/` | Deconstruct and Reconstruct, a photograph cut into squares that swap places at random |
+| `/deconstruct-reconstruct/` | Deconstruct and Reconstruct, a photograph cut into squares that swap places at random, then blended back or rebuilt as a second picture |
 
 ## Layout
 
@@ -41,12 +41,21 @@ A single page that runs entirely in the browser; photos are never uploaded. It i
 three steps:
 
 1. Deconstruction: the photograph is cut into squares and each square swaps with a random partner.
-2. Reconstruction: the original is blended with the shuffled squares (canvas
-   `globalCompositeOperation`). Ten blends, each previewed and described in plain words; an
-   asterisk marks the ones whose result depends on which picture lies on top.
-3. Final artwork: the whole process plays as one film (original, squares, swaps, blend). It can be
-   saved as a video, recorded from the canvas with `MediaRecorder` (MP4 where the browser supports
-   it, otherwise WebM), or as a PNG of the final frame.
+2. Reconstruction: a choice of techniques (more can be added beside these).
+   - Blend: the original is blended with the shuffled squares (canvas
+     `globalCompositeOperation`). Ten blends, each previewed and described in plain words; an
+     asterisk marks the ones whose result depends on which picture lies on top.
+   - Match: a second, different picture is rebuilt out of the first photograph's squares. Every
+     square of both pictures gets a descriptor of eight numbers (average colour in OKLab, contrast,
+     and how each quarter's lightness differs from the whole), and each place in the grid receives
+     the square whose descriptor is closest to the second picture there. "Once each" uses every
+     square exactly once (darkest to lightest pairing, then pair trades that are kept when they
+     reduce the total distance); "Can repeat" gives every place its nearest square. Sliders set
+     how much colour and inner detail count.
+3. Final artwork: the whole process plays as one film (original, squares, swaps, then the blend or
+   the squares swapping into the second picture). It can be saved as a video, recorded from the
+   canvas with `MediaRecorder` (MP4 where the browser supports it, otherwise WebM), or as a PNG of
+   the final frame.
 
 It works within the site's Content-Security-Policy as it stands: system fonts only, and photos are
 read as `data:` addresses (a `blob:` address would be blocked by `img-src`).
